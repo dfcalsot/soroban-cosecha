@@ -12,41 +12,41 @@ type Props = {
 function Planta({ etapa }: { etapa: 0 | 1 | 2 }) {
   if (etapa === 0) {
     return (
-      <g className="brote-crece" style={{ transformOrigin: "50px 72px" }}>
-        <path d="M50 72 Q 46 58 50 48" stroke="#4d7c0f" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M50 58 Q 40 54 36 44" stroke="#65a30d" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M50 54 Q 60 50 64 42" stroke="#65a30d" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <g className="brote-crece" style={{ transformOrigin: "50px 70px" }}>
+        <path d="M50 70 Q 46 56 50 46" stroke="#86efac" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d="M50 56 Q 40 52 36 42" stroke="#4ade80" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d="M50 52 Q 60 48 64 40" stroke="#4ade80" strokeWidth="3" fill="none" strokeLinecap="round" />
       </g>
     );
   }
   if (etapa === 1) {
     return (
-      <g className="brote-crece" style={{ transformOrigin: "50px 74px" }}>
-        <path d="M50 74 Q 44 50 50 30" stroke="#3f6212" strokeWidth="4" fill="none" strokeLinecap="round" />
-        <ellipse cx="34" cy="48" rx="13" ry="7" fill="#65a30d" transform="rotate(-35 34 48)" />
-        <ellipse cx="66" cy="44" rx="13" ry="7" fill="#65a30d" transform="rotate(35 66 44)" />
-        <ellipse cx="40" cy="60" rx="11" ry="6" fill="#4d7c0f" transform="rotate(-25 40 60)" />
-        <ellipse cx="60" cy="58" rx="11" ry="6" fill="#4d7c0f" transform="rotate(25 60 58)" />
+      <g className="brote-crece" style={{ transformOrigin: "50px 72px" }}>
+        <path d="M50 72 Q 44 48 50 28" stroke="#22c55e" strokeWidth="4" fill="none" strokeLinecap="round" />
+        <ellipse cx="34" cy="46" rx="13" ry="7" fill="#4ade80" transform="rotate(-35 34 46)" />
+        <ellipse cx="66" cy="42" rx="13" ry="7" fill="#4ade80" transform="rotate(35 66 42)" />
+        <ellipse cx="40" cy="58" rx="11" ry="6" fill="#22c55e" transform="rotate(-25 40 58)" />
+        <ellipse cx="60" cy="56" rx="11" ry="6" fill="#22c55e" transform="rotate(25 60 56)" />
       </g>
     );
   }
   return (
-    <g className="brote-listo" style={{ transformOrigin: "50px 76px" }}>
-      <path d="M50 76 Q 44 46 50 24" stroke="#854d0e" strokeWidth="4" fill="none" strokeLinecap="round" />
+    <g className="brote-listo" style={{ transformOrigin: "50px 74px" }}>
+      <path d="M50 74 Q 44 44 50 22" stroke="#16a34a" strokeWidth="4" fill="none" strokeLinecap="round" />
       {[0, 1, 2, 3].map((i) => (
         <ellipse
           key={i}
           cx={50 + (i % 2 === 0 ? -16 : 16)}
-          cy={34 + i * 11}
+          cy={32 + i * 11}
           rx="10"
           ry="15"
-          fill="#f59e0b"
-          stroke="#b45309"
+          fill="#a3e635"
+          stroke="#65a30d"
           strokeWidth="1.5"
-          transform={`rotate(${i % 2 === 0 ? -28 : 28} ${50 + (i % 2 === 0 ? -16 : 16)} ${34 + i * 11})`}
+          transform={`rotate(${i % 2 === 0 ? -28 : 28} ${50 + (i % 2 === 0 ? -16 : 16)} ${32 + i * 11})`}
         />
       ))}
-      <circle cx="50" cy="26" r="7" fill="#fbbf24" />
+      <circle cx="50" cy="24" r="7" fill="#d9f99d" />
     </g>
   );
 }
@@ -71,31 +71,31 @@ export default function Plot({
             : "Parcela vacía — sembrar"
       }
       className={`relative h-24 w-24 overflow-visible rounded-xl transition sm:h-28 sm:w-28 ${
-        seleccionada ? "drop-shadow-[0_0_10px_rgba(190,242,100,0.45)]" : ""
-      }`}
+        seleccionada ? "drop-shadow-[0_0_12px_rgba(163,230,53,0.55)]" : ""
+      } ${estado === "lista" ? "drop-shadow-[0_0_10px_rgba(250,204,21,0.4)]" : ""}`}
     >
       <svg viewBox="0 0 100 100" className="h-full w-full">
         <defs>
-          <radialGradient id={`tierra-${estado}`} cx="50%" cy="38%" r="65%">
-            <stop offset="0%" stopColor="#4a3524" />
-            <stop offset="100%" stopColor="#2a1d13" />
+          <radialGradient id={`maceta-${estado}`} cx="50%" cy="30%" r="70%">
+            <stop offset="0%" stopColor="#1e2b22" />
+            <stop offset="100%" stopColor="#0a120d" />
           </radialGradient>
         </defs>
-        <ellipse cx="50" cy="80" rx="44" ry="13" fill="#140d08" opacity="0.5" />
+        <ellipse cx="50" cy="80" rx="44" ry="13" fill="#000" opacity="0.55" />
         <ellipse
           cx="50"
           cy="72"
           rx="42"
           ry="22"
-          fill={`url(#tierra-${estado})`}
-          stroke={seleccionada ? "#a3e635" : "#5c4328"}
-          strokeWidth={seleccionada ? 2.5 : 1.5}
+          fill={`url(#maceta-${estado})`}
+          stroke={seleccionada ? "#a3e635" : estado === "lista" ? "#facc15" : "#2d4a37"}
+          strokeWidth={seleccionada || estado === "lista" ? 2.5 : 1.5}
         />
         {estado === "vacia" && (
           <>
-            <ellipse cx="30" cy="78" rx="4" ry="2.2" fill="#5c4328" />
-            <ellipse cx="68" cy="74" rx="3" ry="1.8" fill="#5c4328" />
-            <path d="M58 82 q4 -3 8 0" stroke="#3f6212" strokeWidth="2" fill="none" strokeLinecap="round" />
+            <circle cx="28" cy="76" r="1.6" fill="#4ade80" opacity="0.7" />
+            <circle cx="70" cy="70" r="1.3" fill="#a855f7" opacity="0.6" />
+            <circle cx="52" cy="84" r="1.1" fill="#4ade80" opacity="0.5" />
           </>
         )}
         {estado !== "vacia" && <Planta etapa={etapa} />}
