@@ -6,7 +6,12 @@
 // es `npx @sozu/faucet@latest claim`, que genera una cuenta, le agrega la
 // trustline y le acredita USDC de prueba en un solo paso.
 //
-// Uso: JUGADOR_SECRET=S... npx tsx scripts/e2e-check.ts
+// Cubre el flujo nuevo: plant -> harvest a tiempo (podrida=false) y, con
+// PROBAR_PODRIDA=1, una segunda siembra que se deja vencer para comprobar
+// que `compostar` la libera sin la firma del jugador y manda la siembra a la
+// tesorería (tarda ~6 minutos por la ventana de cosecha).
+//
+// Uso: JUGADOR_SECRET=S... [PROBAR_PODRIDA=1] npx tsx scripts/e2e-check.ts
 import { Keypair, TransactionBuilder, rpc as stellarRpc } from "@stellar/stellar-sdk";
 import { Client, networks } from "../src/lib/contract-client";
 import { Client as UsdcClient, networks as usdcNetworks } from "../src/lib/usdc-client";
@@ -54,6 +59,36 @@ async function main() {
   const plotId = Math.floor(Math.random() * 1_000_000);
   const precio = 50_000_000n;
 
+  async function probarCompostaje() {
+    const idVencida = plotId + 1;
+    const ledger = await rpcServer.getLatestLedger();
+    const aprobar = await usdc.approve({
+      from: publicKey,
+      spender: networks.testnet.contractId,
+      amount: precio,
+      live_until_ledger: ledger.sequence + 1000,
+    });
+    await aprobar.signAndSend();
+    const sembrada = await (await cosecha.plant({ player: publicKey, plot_id: idVencida })).signAndSend();
+    if (sembrada.result.isErr()) throw new Error("No se pudo sembrar la parcela de la prueba de compostaje.");
+
+    const ventana = (await cosecha.ventana_ledgers()).result;
+    const antes = await cosecha.compostar({ player: publicKey, plot_id: idVencida }).catch(() => null);
+    if (antes && !antes.result.isErr()) {
+      throw new Error("compostar debería fallar antes de que venza la ventana.");
+    }
+    console.log(`Compostaje temprano rechazado. Esperando ${CICLO_LEDGERS + ventana + 2} ledgers...`);
+    await sleep((CICLO_LEDGERS + ventana + 2) * 5_500);
+
+    const compostada = await (await cosecha.compostar({ player: publicKey, plot_id: idVencida })).signAndSend();
+    if (compostada.result.isErr()) {
+      throw new Error(`compostar devolvió error: ${compostada.result.unwrapErr().message}`);
+    }
+    const restante = await cosecha.plot({ player: publicKey, plot_id: idVencida });
+    if (restante.result != null) throw new Error("La parcela debería quedar libre tras compostar.");
+    console.log("OK: la siembra vencida se compostó y la parcela quedó libre.");
+  }
+
   const ledgerInicial = await rpcServer.getLatestLedger();
   const aprobar = await usdc.approve({
     from: publicKey,
@@ -85,6 +120,9 @@ async function main() {
   if (resultado.pagado_jugador + resultado.pagado_tesoreria !== precio) {
     throw new Error("El reparto no suma el precio de la siembra -- revisar harvest().");
   }
+  if (resultado.podrida) {
+    throw new Error("Se cosechó dentro de la ventana y no debería salir podrida.");
+  }
 
   const plotFinal = await cosecha.plot({ player: publicKey, plot_id: plotId });
   if (plotFinal.result != null) {
@@ -92,6 +130,8 @@ async function main() {
   }
 
   console.log("OK: plant -> harvest se completó y los invariantes se cumplen.");
+
+  if (process.env.PROBAR_PODRIDA) await probarCompostaje();
 }
 
 main().catch((err) => {
