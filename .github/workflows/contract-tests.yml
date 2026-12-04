@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "contract/**"
+  workflow_dispatch:
 
 jobs:
   test:
