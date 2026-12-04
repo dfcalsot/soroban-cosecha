@@ -11,3 +11,9 @@ export function formatMonto(valor: string | bigint, simbolo: string): string {
   const fraccion = (unidades % ESCALA).toString().padStart(DECIMALES, "0").slice(0, 2);
   return `${entero}.${fraccion} ${simbolo}`;
 }
+
+export function formatoCuenta(segundos: number): string {
+  const total = Math.max(0, Math.ceil(segundos));
+  const minutos = Math.floor(total / 60);
+  return `${minutos}:${String(total % 60).padStart(2, "0")}`;
+}

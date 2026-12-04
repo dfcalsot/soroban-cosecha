@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMonto, shortAddress } from "./format";
+import { formatMonto, formatoCuenta, shortAddress } from "./format";
 
 describe("formatMonto", () => {
   it("convierte unidades de 7 decimales a texto legible", () => {
@@ -18,5 +18,14 @@ describe("shortAddress", () => {
     expect(shortAddress("GDMSIUS5WG4OULASP6GV4BSCB2LKJHOLVUJBELPCBWWFAPEBGNCUCI2K")).toBe(
       "GDMS…CI2K",
     );
+  });
+});
+
+describe("formatoCuenta", () => {
+  it("muestra minutos y segundos con cero a la izquierda", () => {
+    expect(formatoCuenta(192)).toBe("3:12");
+    expect(formatoCuenta(59.2)).toBe("1:00");
+    expect(formatoCuenta(5)).toBe("0:05");
+    expect(formatoCuenta(-3)).toBe("0:00");
   });
 });
