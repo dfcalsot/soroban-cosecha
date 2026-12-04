@@ -1,5 +1,45 @@
 # Decisiones de diseño
 
+## 2026-12-04 — El frontend del juego se escribió a mano, no con OpenGame
+
+David pidió explícitamente intentar generar el frontend del juego (grilla
+3×3 + personaje que camina) con `leigest519/OpenGame`, un framework de
+agentes de IA para crear juegos. Se instaló en optiplex
+(`/srv/disco750/opengame`), configurado para usar el proxy propio
+FreeLLMAPI (`http://100.66.29.52:3060/v1`, cadena `auto:cli-hermes`) en vez
+de dar de alta una cuenta nueva en un proveedor pago.
+
+Se encontraron y arreglaron dos problemas reales en el camino: el proceso
+se colgaba si se lanzaba sin cerrar `stdin` (el CLI espera entrada
+interactiva por default), y una herramienta interna (`classify_game_type`)
+intentaba usar DashScope/Alibaba como proveedor de "razonamiento" por
+default aunque nunca se configuró esa clave -- se arregló apuntando
+también `OPENGAME_REASONING_*` a FreeLLMAPI.
+
+Aun así, el proceso se seguía colgando de forma reproducible (3 corridas
+con `--debug`, mismo punto cada vez) justo al momento de invocar la
+herramienta `write_file` -- sin error, sin uso de CPU, sin conexiones de
+red abiertas. Diagnóstico: el modelo gratuito al que la cadena `cli-hermes`
+estaba enrutada en ese momento probablemente no soporta de forma confiable
+"tool calling" (puede generar texto normal sin problema, pero no completa
+una llamada a función real).
+
+**Decisión:** se abandonó OpenGame para esta tarea (consultado con David,
+quien lo había pedido explícitamente) y se construyó la grilla + el
+personaje a mano en React/CSS (`GameWorld.tsx`, `Plot.tsx`) -- mismo diseño
+de juego que se le había pedido a OpenGame, sin esa dependencia.
+
+**Se descartó:** seguir insistiendo con más ajustes de configuración de
+OpenGame, o forzar un modelo de pago en la cadena sólo para esta tarea --
+el tiempo que quedaba hasta la entrega no lo justificaba.
+
+**Si se retoma en el futuro:** el repo clonado e instalado queda en
+`/srv/disco750/opengame` en optiplex, con su propio `.env` ya apuntando a
+FreeLLMAPI (gitignorado, no se subió a ningún repo). Antes de reintentar,
+probar con un motor de pago real en el interruptor de la mesa para
+`cli-hermes` (o una cadena nueva dedicada), para descartar que el problema
+sea específico del modelo gratuito actual.
+
 ## 2026-12-04 — `brote` se importa como wasm compilado, no como crate
 
 Intentar que `cosecha` dependiera directamente del crate `brote` (para

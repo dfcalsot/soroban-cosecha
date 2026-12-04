@@ -32,21 +32,31 @@ plata real moviéndose en Testnet, no una demo de maqueta.
 
 ## Cómo se juega
 
+Una granja de 9 parcelas (grilla 3×3). Un personaje camina hasta la que
+hagas clic, y ahí se dispara la acción según su estado:
+
 1. Entrás con [Freighter](https://freighter.app) en Testnet.
 2. Conseguís USDC de Testnet si no tenés: [faucet.circle.com](https://faucet.circle.com)
    (elegí "Stellar", pegá tu dirección) o `npx @sozu/faucet@latest claim`
    desde la terminal, que genera una cuenta nueva ya con trustline y fondos.
-3. **Sembrás** (5.00 USDC): tu wallet firma dos transacciones -- un
-   `approve` sobre el USDC a favor del contrato, y el `plant` que cobra con
+3. **Clic en una parcela vacía → sembrás** (5.00 USDC). La primera vez tu
+   wallet firma un `approve` con un cupo grande de USDC a favor del
+   contrato (para no tener que aprobar de nuevo en cada parcela); después,
+   cada siembra sólo pide la firma de `plant`, que cobra con
    `transfer_from`.
-4. Esperás el ciclo de crecimiento (acortado a 12 ledgers, ~60s, para que
-   quepa en una demo en vivo -- en Yield Bud Empire un cultivo real tarda
-   de días a meses; la proporción del diseño es la misma).
-5. **Cosechás**: el contrato decide con su propio PRNG si salió bien
-   (~70%) o mal (~30%).
+4. Esperás el ciclo de crecimiento de esa parcela (acortado a 12 ledgers,
+   ~60s, para que quepa en una demo en vivo -- en Yield Bud Empire un
+   cultivo real tarda de días a meses; la proporción del diseño es la
+   misma). Mientras crece, se ve en 3 etapas (🌱→🌿→🌾).
+5. **Clic en una parcela lista → cosechás**: el contrato decide con su
+   propio PRNG si salió bien (~70%) o mal (~30%).
    - Si sale bien: 80% de vuelta para vos, 20% a una tesorería, y además
      se acuñan 100 `BROTE` (el token de recompensa) a tu nombre.
    - Si sale mal: se te devuelve el 100% del USDC. No se acuña nada.
+
+Podés tener varias parcelas sembradas a la vez, cada una en su propio
+ciclo -- el contrato ya soportaba `plot_id` arbitrario desde el principio,
+así que pasar de una parcela a una grilla fue un cambio sólo de frontend.
 
 ## El contrato (`contract/`)
 
@@ -138,8 +148,12 @@ React 19 + Vite + TypeScript + Tailwind v4, mismo stack que
 
 - `src/lib/cosecha.ts` -- arma los clientes de los 3 contratos (`cosecha`,
   `brote`, el USDC de Testnet) y la firma con Freighter.
-- `src/App.tsx` -- conectar wallet, sembrar, barra de progreso del ciclo,
-  cosechar.
+- `src/App.tsx` -- conectar wallet, allowance grande en la primera siembra,
+  y orquesta `GameWorld`.
+- `src/components/GameWorld.tsx` -- la grilla de 9 parcelas y el personaje
+  que camina al clic (sólo interacción/animación; no sabe nada de Soroban).
+- `src/components/Plot.tsx` -- una parcela: su estado visual según el
+  progreso del ciclo (vacía / 3 etapas de crecimiento / lista).
 - `src/components/Transparencia.tsx` -- saldo vivo del contrato, supply de
   `BROTE`, contadores, y los movimientos de la sesión enlazados a Stellar
   Expert. Funciona incluso sin wallet conectada (simula las vistas contra
@@ -185,7 +199,7 @@ contract/                       workspace de Cargo
   deploy.sh                     build + deploy + init en Testnet
 frontend/                       app React/Vite/TS/Tailwind
   src/lib/                      clientes de los 3 contratos + helpers
-  src/components/Transparencia.tsx
+  src/components/GameWorld.tsx, Plot.tsx, Transparencia.tsx
   scripts/e2e-check.ts
 docs/decisiones.md               decisiones de diseño no obvias
 .github/workflows/                CI: tests del contrato + deploy a Pages
