@@ -30,6 +30,8 @@ export default function App() {
   const [address, setAddress] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cuentaExiste, setCuentaExiste] = useState<boolean | null>(null);
+  const [financiando, setFinanciando] = useState(false);
 
   const [parcelas, setParcelas] = useState<(Parcela | null)[]>(
     Array(NUM_PARCELAS).fill(null),
@@ -88,12 +90,47 @@ export default function App() {
 
   useEffect(() => {
     if (!address) return;
+    let activo = true;
+    rpcServer.current
+      .getAccount(address)
+      .then(() => {
+        if (activo) setCuentaExiste(true);
+      })
+      .catch(() => {
+        if (activo) setCuentaExiste(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [address]);
+
+  useEffect(() => {
+    if (!address || !cuentaExiste) return;
     refrescarJugador(address).catch(() => {});
     const id = setInterval(() => {
       refrescarJugador(address).catch(() => {});
     }, 6000);
     return () => clearInterval(id);
-  }, [address, refrescarJugador]);
+  }, [address, cuentaExiste, refrescarJugador]);
+
+  async function financiarCuenta() {
+    if (!address) return;
+    setFinanciando(true);
+    setError(null);
+    try {
+      const res = await fetch(`https://friendbot.stellar.org?addr=${address}`);
+      if (!res.ok) throw new Error(`friendbot respondió ${res.status}`);
+      setCuentaExiste(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `No se pudo financiar la cuenta: ${err.message}`
+          : "No se pudo financiar la cuenta.",
+      );
+    } finally {
+      setFinanciando(false);
+    }
+  }
 
   async function connect(): Promise<string | null> {
     setError(null);
@@ -124,6 +161,14 @@ export default function App() {
     }
   }
 
+  function mensajeError(err: unknown, accion: string): string {
+    const texto = err instanceof Error ? err.message : String(err);
+    if (texto.includes("Account not found")) {
+      return "Tu wallet todavía no existe en Testnet (nunca recibió fondos). Usá el botón de abajo para financiarla y volvé a intentar.";
+    }
+    return err instanceof Error ? err.message : accion;
+  }
+
   async function asegurarAllowance(address: string) {
     const usdc = usdcClient(address);
     const actual = await usdc.allowance({ from: address, spender: COSECHA_ID });
@@ -146,6 +191,12 @@ export default function App() {
     try {
       const jugador = address ?? (await connect());
       if (!jugador) return;
+      if (cuentaExiste === false) {
+        setError(
+          "Tu wallet todavía no existe en Testnet (nunca recibió fondos). Usá el botón de abajo para financiarla y volvé a intentar.",
+        );
+        return;
+      }
 
       await asegurarAllowance(jugador);
 
@@ -167,7 +218,7 @@ export default function App() {
       ]);
       await Promise.all([refrescarJugador(jugador), refrescarTransparencia()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo sembrar la parcela.");
+      setError(mensajeError(err, "No se pudo sembrar la parcela."));
     } finally {
       setOcupado(false);
     }
@@ -179,6 +230,12 @@ export default function App() {
     try {
       const jugador = address ?? (await connect());
       if (!jugador) return;
+      if (cuentaExiste === false) {
+        setError(
+          "Tu wallet todavía no existe en Testnet (nunca recibió fondos). Usá el botón de abajo para financiarla y volvé a intentar.",
+        );
+        return;
+      }
 
       const cosecha = cosechaClient(jugador);
       const asamblada = await cosecha.harvest({ player: jugador, plot_id: plotId });
@@ -201,7 +258,7 @@ export default function App() {
       }
       await Promise.all([refrescarJugador(jugador), refrescarTransparencia()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo cosechar la parcela.");
+      setError(mensajeError(err, "No se pudo cosechar la parcela."));
     } finally {
       setOcupado(false);
     }
@@ -261,6 +318,23 @@ export default function App() {
               </>
             )}
           </div>
+
+          {address && cuentaExiste === false && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-700/50 bg-amber-950/40 px-4 py-3 text-sm text-amber-200">
+              <span>
+                Tu wallet nunca recibió fondos en Testnet -- necesitás XLM antes de poder jugar.
+              </span>
+              <button
+                type="button"
+                onClick={financiarCuenta}
+                disabled={financiando}
+                className="flex items-center gap-2 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-amber-50 transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {financiando ? <Loader2 className="animate-spin" size={14} /> : null}
+                {financiando ? "Financiando…" : "Financiar con friendbot"}
+              </button>
+            </div>
+          )}
 
           <div className="mt-6 flex justify-center">
             <GameWorld
