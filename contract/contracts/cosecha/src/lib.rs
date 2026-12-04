@@ -38,6 +38,12 @@ use brote_contract::Client as BroteClient;
 // condicional) es la misma que tendría un ciclo largo.
 const CICLO_LEDGERS: u32 = 12;
 
+// Una vez madura, la cosecha espera esta ventana (~5 min a 5s por ledger).
+// Pasada, se pudre: el jugador pierde la siembra y va a la tesorería. Es el
+// único castigo que el contrato puede imponer por sí mismo: lo que el
+// jugador haga en el navegador mientras tanto no es verificable on-chain.
+const VENTANA_COSECHA_LEDGERS: u32 = 60;
+
 const PRECIO_SIEMBRA: i128 = 50_000_000; // 5.0000000 unidades del token (7 decimales)
 const PROBABILIDAD_EXITO: u64 = 70; // % de las cosechas que salen bien
 const PORCENTAJE_JUGADOR_BPS: i128 = 8_000; // 80.00% en puntos base
@@ -72,6 +78,7 @@ pub struct ResultadoCosecha {
     pub pagado_jugador: i128,
     pub pagado_tesoreria: i128,
     pub brote_acunado: i128,
+    pub podrida: bool,
 }
 
 #[contracttype]
@@ -91,6 +98,7 @@ pub enum Error {
     ParcelaOcupada = 3,
     SinParcela = 4,
     CicloIncompleto = 5,
+    AunSeEstaEsperando = 6,
 }
 
 #[contract]
@@ -178,10 +186,13 @@ impl Cosecha {
             return Err(Error::CicloIncompleto);
         }
 
+        let podrida = transcurridos > CICLO_LEDGERS + VENTANA_COSECHA_LEDGERS;
         let tirada: u64 = env.prng().gen_range(0u64..100);
-        let exito = tirada < PROBABILIDAD_EXITO;
+        let exito = !podrida && tirada < PROBABILIDAD_EXITO;
 
-        let (pagado_jugador, pagado_tesoreria, brote_acunado) = if exito {
+        let (pagado_jugador, pagado_tesoreria, brote_acunado) = if podrida {
+            (0i128, PRECIO_SIEMBRA, 0i128)
+        } else if exito {
             let pagado_jugador = PRECIO_SIEMBRA * PORCENTAJE_JUGADOR_BPS / 10_000;
             (pagado_jugador, PRECIO_SIEMBRA - pagado_jugador, RECOMPENSA_BROTE)
         } else {
@@ -213,6 +224,7 @@ impl Cosecha {
             pagado_jugador,
             pagado_tesoreria,
             brote_acunado,
+            podrida,
         };
 
         env.storage().persistent().remove(&key);
@@ -224,6 +236,47 @@ impl Cosecha {
             (player, resultado.clone()),
         );
         Ok(resultado)
+    }
+
+    /// Libera una parcela cuya ventana de cosecha ya venció y manda su
+    /// siembra a la tesorería. No pide firma a propósito: si el jugador
+    /// abandona la partida, cualquiera puede limpiar y los fondos no quedan
+    /// atascados en el contrato. Antes del plazo falla, así nadie puede
+    /// adelantarse a la cosecha de otro.
+    pub fn compostar(env: Env, player: Address, plot_id: u32) -> Result<(), Error> {
+        let config = Self::config(&env)?;
+
+        let key = DataKey::Parcela(player.clone(), plot_id);
+        let parcela: Parcela = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::SinParcela)?;
+
+        let transcurridos = env.ledger().sequence().saturating_sub(parcela.plantada_en);
+        if transcurridos <= CICLO_LEDGERS + VENTANA_COSECHA_LEDGERS {
+            return Err(Error::AunSeEstaEsperando);
+        }
+
+        token::Client::new(&env, &config.usdc_token).transfer(
+            &env.current_contract_address(),
+            &config.tesoreria,
+            &PRECIO_SIEMBRA,
+        );
+        env.storage().persistent().remove(&key);
+
+        #[allow(deprecated)]
+        env.events()
+            .publish((symbol_short!("compost"), plot_id), (player, PRECIO_SIEMBRA));
+        Ok(())
+    }
+
+    pub fn ventana_ledgers(_env: Env) -> u32 {
+        VENTANA_COSECHA_LEDGERS
+    }
+
+    pub fn ciclo_ledgers(_env: Env) -> u32 {
+        CICLO_LEDGERS
     }
 
     /// Saldo de USDC que el contrato tiene guardado ahora mismo -- la base

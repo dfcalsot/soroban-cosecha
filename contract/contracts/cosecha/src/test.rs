@@ -59,6 +59,12 @@ fn avanzar_ciclo(env: &Env) {
     });
 }
 
+fn avanzar_hasta_podrirse(env: &Env) {
+    env.ledger().with_mut(|li| {
+        li.sequence_number += CICLO_LEDGERS + VENTANA_COSECHA_LEDGERS + 1;
+    });
+}
+
 #[test]
 fn plantar_cobra_y_guarda_los_fondos_en_el_contrato() {
     let m = mundo();
@@ -144,4 +150,81 @@ fn nadie_sin_permiso_puede_cosechar_la_parcela_de_otro() {
 
     assert!(resultado.is_err());
     assert!(m.cosecha.plot(&m.player, &0).is_some());
+}
+
+#[test]
+fn cosechar_tarde_manda_todo_a_la_tesoreria() {
+    let m = mundo();
+    let saldo_inicial = m.usdc.balance(&m.player);
+    aprobar_y_plantar(&m, 0);
+    avanzar_hasta_podrirse(&m.env);
+
+    let resultado = m.cosecha.harvest(&m.player, &0);
+
+    assert!(resultado.podrida);
+    assert!(!resultado.exito);
+    assert_eq!(resultado.pagado_jugador, 0);
+    assert_eq!(resultado.pagado_tesoreria, PRECIO_SIEMBRA);
+    assert_eq!(resultado.brote_acunado, 0);
+    assert_eq!(m.usdc.balance(&m.player), saldo_inicial - PRECIO_SIEMBRA);
+    assert_eq!(m.brote.balance(&m.player), 0);
+    assert_eq!(m.cosecha.balance(), 0);
+    assert!(m.cosecha.plot(&m.player, &0).is_none());
+}
+
+#[test]
+fn cosechar_justo_en_el_limite_de_la_ventana_no_se_pudre() {
+    let m = mundo();
+    aprobar_y_plantar(&m, 0);
+    m.env.ledger().with_mut(|li| {
+        li.sequence_number += CICLO_LEDGERS + VENTANA_COSECHA_LEDGERS;
+    });
+
+    let resultado = m.cosecha.harvest(&m.player, &0);
+    assert!(!resultado.podrida);
+}
+
+#[test]
+fn compostar_antes_del_plazo_falla() {
+    let m = mundo();
+    aprobar_y_plantar(&m, 0);
+    avanzar_ciclo(&m.env);
+
+    let resultado = m.cosecha.try_compostar(&m.player, &0);
+    assert_eq!(resultado, Err(Ok(Error::AunSeEstaEsperando)));
+    assert!(m.cosecha.plot(&m.player, &0).is_some());
+    assert_eq!(m.cosecha.balance(), PRECIO_SIEMBRA);
+}
+
+#[test]
+fn compostar_despues_del_plazo_funciona_sin_firma_del_jugador() {
+    let m = mundo();
+    aprobar_y_plantar(&m, 0);
+    avanzar_hasta_podrirse(&m.env);
+
+    let tercero = Address::generate(&m.env);
+    m.cosecha
+        .mock_auths(&[MockAuth {
+            address: &tercero,
+            invoke: &MockAuthInvoke {
+                contract: &m.cosecha_id,
+                fn_name: "compostar",
+                args: vec![
+                    &m.env,
+                    m.player.clone().into_val(&m.env),
+                    0u32.into_val(&m.env),
+                ],
+                sub_invokes: &[],
+            },
+        }])
+        .compostar(&m.player, &0);
+
+    assert!(m.cosecha.plot(&m.player, &0).is_none());
+    assert_eq!(m.cosecha.balance(), 0);
+}
+
+#[test]
+fn el_getter_de_ventana_coincide_con_la_constante() {
+    let m = mundo();
+    assert_eq!(m.cosecha.ventana_ledgers(), VENTANA_COSECHA_LEDGERS);
 }
