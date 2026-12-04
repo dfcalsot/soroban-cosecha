@@ -1,105 +1,291 @@
-import { useState } from "react";
-import Plot, { type EstadoParcela } from "./Plot";
-import Granjero from "./Granjero";
-import type { Parcela } from "../lib/cosecha";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Droplets, HelpCircle, Star } from "lucide-react";
+import Campo from "./Campo";
+import ControlesTactiles, { type Flecha } from "./ControlesTactiles";
+import Tutorial from "./Tutorial";
+import {
+  AJUSTE,
+  calidadDe,
+  decidirAccion,
+  esIntencionDeCadena,
+  estadoInicial,
+  objetivoCercano,
+  reducir,
+  type Intencion,
+  type ParcelaCadena,
+} from "../lib/juego";
+import type { ResultadoCosecha } from "../lib/cosecha";
 
-const TAMANO_TILE = 96; // px -- coincide con el h-24/w-24 de Plot
-const GAP = 8;
-const COLUMNAS = 3;
-const DURACION_CAMINATA_MS = 420;
+const CLAVE_PROGRESO = "parcela.progreso";
+const CLAVE_TUTORIAL = "parcela.tutorial-visto";
 
 type Props = {
-  parcelas: (Parcela | null)[];
-  ledgerActual: number | null;
-  cicloLedgers: number;
+  parcelas: (ParcelaCadena | null)[];
+  ledgerCadena: number | null;
+  ciclo: number;
+  ventana: number;
   ocupado: boolean;
-  onSembrar: (plotId: number) => void;
-  onCosechar: (plotId: number) => void;
+  onSembrar: (plotId: number) => Promise<boolean>;
+  onCosechar: (plotId: number, estrellas: number) => Promise<ResultadoCosecha | null>;
+  onCompostar: (plotId: number) => Promise<boolean>;
 };
 
-function estadoDe(
-  parcela: Parcela | null,
-  ledgerActual: number | null,
-  cicloLedgers: number,
-): { estado: EstadoParcela; etapa: 0 | 1 | 2; transcurridos: number } {
-  if (!parcela || ledgerActual === null) {
-    return { estado: "vacia", etapa: 0, transcurridos: 0 };
+function leerProgreso() {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CLAVE_PROGRESO) ?? "{}");
+    return {
+      puntos: Number(guardado.puntos) || 0,
+      cosechas: Number(guardado.cosechas) || 0,
+      estrellas: Number(guardado.estrellas) || 0,
+    };
+  } catch {
+    return { puntos: 0, cosechas: 0, estrellas: 0 };
   }
-  const transcurridos = Math.max(0, ledgerActual - parcela.plantada_en);
-  if (transcurridos >= cicloLedgers) {
-    return { estado: "lista", etapa: 2, transcurridos };
+}
+
+const TECLAS_MOVIMIENTO: Record<string, Flecha> = {
+  ArrowUp: "arriba",
+  w: "arriba",
+  W: "arriba",
+  ArrowDown: "abajo",
+  s: "abajo",
+  S: "abajo",
+  ArrowLeft: "izq",
+  a: "izq",
+  A: "izq",
+  ArrowRight: "der",
+  d: "der",
+  D: "der",
+};
+
+function esAccion(tecla: string) {
+  return tecla === "e" || tecla === "E" || tecla === " ";
+}
+
+function describir(intencion: Intencion | null, tactil: boolean): string {
+  const tecla = tactil ? "Acción" : "E";
+  if (!intencion) return tactil ? "Caminá con la cruceta." : "Caminá con WASD o las flechas.";
+  switch (intencion.tipo) {
+    case "sembrar":
+      return `${tecla} · Sembrar (5 USDC de Testnet)`;
+    case "cosechar":
+      return `${tecla} · Cosechar`;
+    case "compostar":
+      return `${tecla} · Compostar: la siembra va a la tesorería`;
+    case "regar":
+      return `${tecla} · Regar`;
+    case "arrancar":
+      return `${tecla} · Arrancar maleza`;
+    case "llenar":
+      return `${tecla} · Llenar la regadera`;
+    case "avisar":
+      return intencion.texto;
   }
-  const progreso = transcurridos / cicloLedgers;
-  const etapa = progreso > 0.66 ? 2 : progreso > 0.33 ? 1 : 0;
-  return { estado: "creciendo", etapa, transcurridos };
+}
+
+function etiquetaCorta(intencion: Intencion | null): string {
+  switch (intencion?.tipo) {
+    case "sembrar":
+      return "Sembrar";
+    case "cosechar":
+      return "Cosechar";
+    case "compostar":
+      return "Compostar";
+    case "regar":
+      return "Regar";
+    case "arrancar":
+      return "Arrancar";
+    case "llenar":
+      return "Llenar";
+    default:
+      return "Acción";
+  }
 }
 
 export default function GameWorld({
   parcelas,
-  ledgerActual,
-  cicloLedgers,
+  ledgerCadena,
+  ciclo,
+  ventana,
   ocupado,
   onSembrar,
   onCosechar,
+  onCompostar,
 }: Props) {
-  const [posicion, setPosicion] = useState(0);
-  const [caminando, setCaminando] = useState(false);
+  const [estado, despachar] = useReducer(reducir, undefined, () =>
+    estadoInicial({ ciclo, ventana, semilla: Date.now() >>> 0, ...leerProgreso() }),
+  );
+  const [verTutorial, setVerTutorial] = useState(() => localStorage.getItem(CLAVE_TUTORIAL) === null);
+  const tactil = useMemo(
+    () => window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 640,
+    [],
+  );
 
-  function irA(plotId: number, luego: () => void) {
-    if (ocupado || caminando) return;
-    setCaminando(true);
-    setPosicion(plotId);
-    window.setTimeout(() => {
-      setCaminando(false);
-      luego();
-    }, DURACION_CAMINATA_MS);
-  }
+  const estadoRef = useRef(estado);
+  estadoRef.current = estado;
+  const ocupadoRef = useRef(ocupado);
+  ocupadoRef.current = ocupado;
+  const pausadoRef = useRef(verTutorial);
+  pausadoRef.current = verTutorial;
+  const enCursoRef = useRef(false);
+  const apretadas = useRef(new Set<Flecha>());
 
-  function clicParcela(plotId: number) {
-    const { estado } = estadoDe(parcelas[plotId], ledgerActual, cicloLedgers);
-    if (estado === "creciendo") {
-      irA(plotId, () => {});
+  useEffect(() => {
+    if (ledgerCadena === null) return;
+    despachar({ tipo: "cadena", ledger: ledgerCadena, ciclo, ventana, parcelas });
+  }, [parcelas, ledgerCadena, ciclo, ventana]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      CLAVE_PROGRESO,
+      JSON.stringify({ puntos: estado.puntos, cosechas: estado.cosechas, estrellas: estado.estrellas }),
+    );
+  }, [estado.puntos, estado.cosechas, estado.estrellas]);
+
+  async function actuar() {
+    if (pausadoRef.current || ocupadoRef.current || enCursoRef.current) return;
+    const intencion = decidirAccion(estadoRef.current);
+    if (!intencion) return;
+    if (!esIntencionDeCadena(intencion)) {
+      despachar({ tipo: "aplicar", intencion });
       return;
     }
-    irA(plotId, () => {
-      if (estado === "vacia") onSembrar(plotId);
-      else onCosechar(plotId);
-    });
+    enCursoRef.current = true;
+    try {
+      if (intencion.tipo === "sembrar") {
+        await onSembrar(intencion.id);
+      } else if (intencion.tipo === "cosechar") {
+        const estrellas = calidadDe(estadoRef.current.macetas[intencion.id]);
+        const resultado = await onCosechar(intencion.id, estrellas);
+        if (resultado) despachar({ tipo: "cosechada", id: intencion.id, podrida: resultado.podrida });
+      } else if (await onCompostar(intencion.id)) {
+        despachar({ tipo: "compostada", id: intencion.id });
+      }
+    } finally {
+      enCursoRef.current = false;
+    }
+  }
+  const actuarRef = useRef(actuar);
+  actuarRef.current = actuar;
+
+  useEffect(() => {
+    function abajo(ev: KeyboardEvent) {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const flecha = TECLAS_MOVIMIENTO[ev.key];
+      if (flecha) {
+        apretadas.current.add(flecha);
+        ev.preventDefault();
+      } else if (esAccion(ev.key)) {
+        ev.preventDefault();
+        if (!ev.repeat) void actuarRef.current();
+      }
+    }
+    function arriba(ev: KeyboardEvent) {
+      const flecha = TECLAS_MOVIMIENTO[ev.key];
+      if (flecha) apretadas.current.delete(flecha);
+    }
+    const soltarTodo = () => apretadas.current.clear();
+    window.addEventListener("keydown", abajo);
+    window.addEventListener("keyup", arriba);
+    window.addEventListener("blur", soltarTodo);
+    return () => {
+      window.removeEventListener("keydown", abajo);
+      window.removeEventListener("keyup", arriba);
+      window.removeEventListener("blur", soltarTodo);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cuadro = 0;
+    let anterior = performance.now();
+    function vuelta(ahora: number) {
+      const dt = (ahora - anterior) / 1000;
+      anterior = ahora;
+      if (!pausadoRef.current) {
+        const t = apretadas.current;
+        despachar({
+          tipo: "tick",
+          dt,
+          direccion: {
+            x: (t.has("der") ? 1 : 0) - (t.has("izq") ? 1 : 0),
+            y: (t.has("abajo") ? 1 : 0) - (t.has("arriba") ? 1 : 0),
+          },
+        });
+      }
+      cuadro = requestAnimationFrame(vuelta);
+    }
+    cuadro = requestAnimationFrame(vuelta);
+    return () => cancelAnimationFrame(cuadro);
+  }, []);
+
+  function cerrarTutorial() {
+    localStorage.setItem(CLAVE_TUTORIAL, "1");
+    setVerTutorial(false);
   }
 
-  const avatarLeft = (posicion % COLUMNAS) * (TAMANO_TILE + GAP);
-  const avatarTop = Math.floor(posicion / COLUMNAS) * (TAMANO_TILE + GAP);
+  const intencion = decidirAccion(estado);
+  const objetivo = objetivoCercano(estado.granjero);
+  const accionActiva = intencion !== null && intencion.tipo !== "avisar";
 
   return (
-    <div className="relative mx-auto" style={{ width: COLUMNAS * TAMANO_TILE + (COLUMNAS - 1) * GAP }}>
-      <div className="grid grid-cols-3 gap-2">
-        {parcelas.map((parcela, plotId) => {
-          const { estado, etapa, transcurridos } = estadoDe(parcela, ledgerActual, cicloLedgers);
-          return (
-            <Plot
-              key={plotId}
-              estado={estado}
-              etapa={etapa}
-              transcurridos={transcurridos}
-              cicloLedgers={cicloLedgers}
-              seleccionada={posicion === plotId}
-              onClick={() => clicParcela(plotId)}
+    <div className="w-full">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 font-dato text-xs text-[#2b2013]">
+        <span className="flex items-center gap-3">
+          <span title="Puntos de esta partida (solo en este navegador)">
+            <b>{estado.puntos}</b> pts
+          </span>
+          <span className="flex items-center gap-1" title="Cosechas y estrellas acumuladas">
+            <Star size={13} className="text-[#b8791e]" /> {estado.estrellas} · {estado.cosechas} cosecha
+            {estado.cosechas === 1 ? "" : "s"}
+          </span>
+        </span>
+        <span className="flex items-center gap-1.5" title="Riegos que quedan en la regadera">
+          <Droplets size={14} className="text-[#3d6f7a]" />
+          {Array.from({ length: AJUSTE.riegosPorLlenada }, (_, i) => (
+            <span
+              key={i}
+              className={`h-3 w-3 rounded-full border-2 border-[#2b2013] ${
+                i < estado.regadera ? "bg-[#3d6f7a]" : "bg-transparent"
+              }`}
             />
-          );
-        })}
+          ))}
+        </span>
+        <button
+          type="button"
+          onClick={() => setVerTutorial(true)}
+          className="flex items-center gap-1 underline decoration-dotted underline-offset-2"
+        >
+          <HelpCircle size={13} /> cómo se juega
+        </button>
       </div>
-      <div
-        className="pointer-events-none absolute flex items-end justify-center transition-all ease-out"
-        style={{
-          left: avatarLeft,
-          top: avatarTop,
-          width: TAMANO_TILE,
-          height: TAMANO_TILE,
-          transitionDuration: `${DURACION_CAMINATA_MS}ms`,
-        }}
-      >
-        <Granjero caminando={caminando} />
+
+      <div className="relative">
+        <Campo estado={estado} objetivo={objetivo} />
+        {verTutorial && <Tutorial onCerrar={cerrarTutorial} />}
       </div>
+
+      <div className="mt-3 flex min-h-[2.5rem] flex-col justify-center border-2 border-dashed border-[#2b2013]/50 px-3 py-1.5 text-sm text-[#2b2013]">
+        <span className="font-semibold">{describir(intencion, tactil)}</span>
+        <span className="min-h-[1.1rem] text-xs text-[#5a4228]">{estado.aviso?.texto ?? ""}</span>
+      </div>
+
+      {tactil && (
+        <ControlesTactiles
+          onFlecha={(flecha, apretada) => {
+            if (apretada) apretadas.current.add(flecha);
+            else apretadas.current.delete(flecha);
+          }}
+          onAccion={() => void actuar()}
+          etiquetaAccion={etiquetaCorta(intencion)}
+          accionActiva={accionActiva}
+        />
+      )}
+
+      <p className="mt-3 text-xs leading-relaxed text-[#5a4228]">
+        Las estrellas y los puntos son tuyos: se calculan y se guardan en este navegador. La calidad es
+        tuya; el dinero lo decide el contrato, que no ve lo que pasa acá. Cuidar bien la planta no
+        cambia cuántos USDC recibís; llegar tarde a cosechar sí.
+      </p>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   reducir,
   segundosHastaPudrirse,
   type Estado,
+  type Granjero,
 } from "./juego";
 
 const CICLO = 12;
@@ -55,7 +56,7 @@ describe("movimiento", () => {
   });
 
   it("los bordes del campo lo frenan", () => {
-    let g = { x: 40, y: 400, dir: "izq" as const, caminando: false };
+    let g: Granjero = { x: 40, y: 400, dir: "izq", caminando: false };
     for (let i = 0; i < 100; i++) g = moverGranjero(g, { x: -1, y: 0 }, 0.1);
     expect(g.x).toBe(24);
     for (let i = 0; i < 100; i++) g = moverGranjero(g, { x: 0, y: 1 }, 0.1);
@@ -64,11 +65,11 @@ describe("movimiento", () => {
 
   it("no atraviesa una maceta ni el pozo", () => {
     const m = posicionMaceta(4);
-    let g = { x: m.x, y: m.y + 40, dir: "arriba" as const, caminando: false };
+    let g: Granjero = { x: m.x, y: m.y + 40, dir: "arriba", caminando: false };
     for (let i = 0; i < 60; i++) g = moverGranjero(g, { x: 0, y: -1 }, 0.05);
     expect(g.y).toBeGreaterThan(m.y);
 
-    let h = { x: RECT_POZO.x + 80, y: RECT_POZO.y + 10, dir: "izq" as const, caminando: false };
+    let h: Granjero = { x: RECT_POZO.x + 80, y: RECT_POZO.y + 10, dir: "izq", caminando: false };
     for (let i = 0; i < 60; i++) h = moverGranjero(h, { x: -1, y: 0 }, 0.05);
     expect(h.x).toBeGreaterThan(RECT_POZO.x + RECT_POZO.w);
   });

@@ -135,3 +135,33 @@ body {
     animation: paso-brazo-der 0.42s ease-in-out infinite;
   }
 }
+
+@keyframes cuervo-aleteo {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-35deg);
+  }
+}
+
+@keyframes cuervo-picotazo {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(14deg) translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cuervo-vuela .ala {
+    animation: cuervo-aleteo 0.28s ease-in-out infinite;
+  }
+  .cuervo-pica {
+    animation: cuervo-picotazo 0.5s ease-in-out infinite;
+    transform-origin: 0px 0px;
+  }
+}

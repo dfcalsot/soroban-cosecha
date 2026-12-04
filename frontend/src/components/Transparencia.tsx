@@ -3,7 +3,7 @@ import { COSECHA_ID, BROTE_ID, explorerContrato, explorerTx } from "../lib/cosec
 import { formatMonto } from "../lib/format";
 
 export type Movimiento = {
-  tipo: "plant" | "harvest";
+  tipo: "plant" | "harvest" | "compost";
   plotId: number;
   hash: string;
   detalle: string;
@@ -83,7 +83,7 @@ export default function Transparencia({
                 <span className="font-dato text-[#5a4228]">
                   {(movimientos.length - i).toString().padStart(2, "0")}
                 </span>
-                {mov.tipo === "plant" ? "siembra" : "cosecha"} — parcela {mov.plotId}, {mov.detalle}
+                {mov.tipo === "plant" ? "siembra" : mov.tipo === "harvest" ? "cosecha" : "compostaje"} — parcela {mov.plotId}, {mov.detalle}
               </span>
               <a
                 href={explorerTx(mov.hash)}
