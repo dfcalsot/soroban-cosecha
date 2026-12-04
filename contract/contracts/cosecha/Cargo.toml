@@ -10,7 +10,12 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
-brote = { path = "../brote" }
 
+# `brote` sólo como dev-dependency: en producción, cosecha no enlaza el
+# crate completo de brote (eso duplicaría símbolos exportados, como
+# `balance`, al compilar a wasm -- ver contractimport! en src/lib.rs). En
+# los tests sí lo necesitamos para registrar el contrato real con
+# `env.register(Brote, ())` y probar la integración de punta a punta.
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
+brote = { path = "../brote" }

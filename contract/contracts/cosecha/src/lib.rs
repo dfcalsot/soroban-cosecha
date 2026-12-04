@@ -18,10 +18,17 @@
 //! 4. Una cosecha exitosa también acuña `brote`, un token propio del que
 //!    `cosecha` es el único administrador (ver `contracts/brote`).
 #![no_std]
-use brote::BroteClient;
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, Env,
 };
+
+// `brote` es un contrato aparte, desplegado por separado -- no se enlaza su
+// crate completo acá (ver Cargo.toml), se importa el wasm ya compilado
+// sólo para tener el tipo `Client` con el que invocarlo entre contratos.
+mod brote_contract {
+    soroban_sdk::contractimport!(file = "brote.wasm");
+}
+use brote_contract::Client as BroteClient;
 
 // Ciclo de crecimiento acortado a propósito para que una demo en vivo (o la
 // corrección de la tarea) no tenga que esperar días: en Yield Bud Empire un

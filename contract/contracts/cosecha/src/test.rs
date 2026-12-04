@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use super::*;
-use brote::{Brote, BroteClient};
+use brote::Brote;
 use soroban_sdk::testutils::{Address as _, Ledger as _, MockAuth, MockAuthInvoke};
 use soroban_sdk::{token, vec, Env, IntoVal};
 
