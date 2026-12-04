@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, Loader2, Sprout, Wallet } from "lucide-react";
+import { ExternalLink, Loader2, Wallet } from "lucide-react";
 import {
   CICLO_LEDGERS,
   COSECHA_ID,
@@ -14,23 +14,28 @@ import {
 import { rpc } from "./lib/contract-client";
 import { formatMonto, shortAddress } from "./lib/format";
 import Transparencia, { type Movimiento } from "./components/Transparencia";
+import GameWorld from "./components/GameWorld";
 
-const PLOT_ID = 0;
+const NUM_PARCELAS = 9;
 const RPC_URL = "https://soroban-testnet.stellar.org";
 // Sólo para simular las vistas de la página de transparencia cuando todavía
 // no hay wallet conectada -- nunca firma nada, así que no importa de quién
 // sea esta dirección mientras exista en Testnet.
 const CUENTA_LECTURA = "GDMW2X7LSB5T66PF7GEZF6HNVICY3UNYXED7GBVZNCANSZJVWVYPRWSD";
+// Allowance grande (200 siembras) para no pedir approve en cada clic -- sólo
+// se pide de nuevo si alguna vez se agota.
+const ALLOWANCE_HOLGADA = PRECIO_SIEMBRA * 200n;
 
 export default function App() {
   const [address, setAddress] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [plot, setPlot] = useState<Parcela | null>(null);
+  const [parcelas, setParcelas] = useState<(Parcela | null)[]>(
+    Array(NUM_PARCELAS).fill(null),
+  );
   const [ledgerActual, setLedgerActual] = useState<number | null>(null);
-  const [sembrando, setSembrando] = useState(false);
-  const [cosechando, setCosechando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
   const [resultado, setResultado] = useState<ResultadoCosecha | null>(null);
   const [brotes, setBrotes] = useState<bigint | null>(null);
   const [usdcPropio, setUsdcPropio] = useState<bigint | null>(null);
@@ -61,13 +66,17 @@ export default function App() {
     const client = cosechaClient(player);
     const usdc = usdcClient(player);
     const brote = broteClient(player);
-    const [plotTx, usdcTx, broteTx, ledger] = await Promise.all([
-      client.plot({ player, plot_id: PLOT_ID }),
+    const [plotTxs, usdcTx, broteTx, ledger] = await Promise.all([
+      Promise.all(
+        Array.from({ length: NUM_PARCELAS }, (_, plotId) =>
+          client.plot({ player, plot_id: plotId }),
+        ),
+      ),
       usdc.balance({ id: player }),
       brote.balance({ id: player }),
       rpcServer.current.getLatestLedger(),
     ]);
-    setPlot(plotTx.result ?? null);
+    setParcelas(plotTxs.map((tx) => tx.result ?? null));
     setUsdcPropio(usdcTx.result);
     setBrotes(broteTx.result);
     setLedgerActual(ledger.sequence);
@@ -113,24 +122,31 @@ export default function App() {
     }
   }
 
-  async function sembrar() {
+  async function asegurarAllowance(address: string) {
+    const usdc = usdcClient(address);
+    const actual = await usdc.allowance({ from: address, spender: COSECHA_ID });
+    if (actual.result >= PRECIO_SIEMBRA) return;
+
+    const ledger = await rpcServer.current.getLatestLedger();
+    const aprobar = await usdc.approve({
+      from: address,
+      spender: COSECHA_ID,
+      amount: ALLOWANCE_HOLGADA,
+      live_until_ledger: ledger.sequence + 500_000,
+    });
+    await aprobar.signAndSend();
+  }
+
+  async function sembrar(plotId: number) {
     if (!address) return;
     setError(null);
     setResultado(null);
-    setSembrando(true);
+    setOcupado(true);
     try {
-      const usdc = usdcClient(address);
-      const ledger = await rpcServer.current.getLatestLedger();
-      const aprobar = await usdc.approve({
-        from: address,
-        spender: COSECHA_ID,
-        amount: PRECIO_SIEMBRA,
-        live_until_ledger: ledger.sequence + 1000,
-      });
-      await aprobar.signAndSend();
+      await asegurarAllowance(address);
 
       const cosecha = cosechaClient(address);
-      const sembrar = await cosecha.plant({ player: address, plot_id: PLOT_ID });
+      const sembrar = await cosecha.plant({ player: address, plot_id: plotId });
       const enviado = await sembrar.signAndSend();
       if (enviado.result.isErr()) {
         throw new Error(`El contrato rechazó la siembra: ${enviado.result.unwrapErr().message}`);
@@ -139,7 +155,7 @@ export default function App() {
       setMovimientos((prev) => [
         {
           tipo: "plant",
-          plotId: PLOT_ID,
+          plotId,
           hash: enviado.sendTransactionResponse?.hash ?? "",
           detalle: formatMonto(PRECIO_SIEMBRA, "USDC"),
         },
@@ -149,17 +165,17 @@ export default function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo sembrar la parcela.");
     } finally {
-      setSembrando(false);
+      setOcupado(false);
     }
   }
 
-  async function cosechar() {
+  async function cosechar(plotId: number) {
     if (!address) return;
     setError(null);
-    setCosechando(true);
+    setOcupado(true);
     try {
       const cosecha = cosechaClient(address);
-      const asamblada = await cosecha.harvest({ player: address, plot_id: PLOT_ID });
+      const asamblada = await cosecha.harvest({ player: address, plot_id: plotId });
       const enviada = await asamblada.signAndSend();
       const valor = enviada.result;
       if (valor.isOk()) {
@@ -168,7 +184,7 @@ export default function App() {
         setMovimientos((prev) => [
           {
             tipo: "harvest",
-            plotId: PLOT_ID,
+            plotId,
             hash: enviada.sendTransactionResponse?.hash ?? "",
             detalle: r.exito
               ? `éxito: ${formatMonto(r.pagado_jugador, "USDC")} + ${formatMonto(r.brote_acunado, "BROTE")}`
@@ -181,14 +197,9 @@ export default function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cosechar la parcela.");
     } finally {
-      setCosechando(false);
+      setOcupado(false);
     }
   }
-
-  const transcurridos =
-    plot && ledgerActual !== null ? Math.max(0, ledgerActual - plot.plantada_en) : 0;
-  const progreso = plot ? Math.min(100, Math.round((transcurridos / CICLO_LEDGERS) * 100)) : 0;
-  const listaParaCosechar = plot !== null && transcurridos >= CICLO_LEDGERS;
 
   return (
     <div className="tierra-textura relative min-h-screen px-4 py-10 sm:py-16">
@@ -201,9 +212,9 @@ export default function App() {
             🌱 La Parcela
           </h1>
           <p className="mx-auto mt-3 max-w-md text-sm text-stone-400">
-            Sembrás con USDC de Testnet, el contrato lo guarda mientras crece, y al cosechar
-            reparte o devuelve según el resultado — y a veces te deja algo de <b>BROTE</b> de
-            propina.
+            Caminá hasta una parcela y hacé clic: vacía la sembrás con USDC de Testnet, lista la
+            cosechás. El contrato reparte o devuelve según el resultado — y a veces te deja algo
+            de <b>BROTE</b> de propina.
           </p>
           <a
             href={explorerContrato(COSECHA_ID)}
@@ -240,46 +251,22 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="mt-6">
-                {!plot ? (
-                  <button
-                    type="button"
-                    onClick={sembrar}
-                    disabled={sembrando}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-700 px-4 py-3 font-semibold text-amber-50 transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {sembrando ? <Loader2 className="animate-spin" size={18} /> : <Sprout size={18} />}
-                    {sembrando ? "Sembrando…" : `Sembrar (${formatMonto(PRECIO_SIEMBRA, "USDC")})`}
-                  </button>
-                ) : (
-                  <div className="rounded-2xl border border-lime-900/40 bg-black/30 p-6 text-center">
-                    <div className="relative mx-auto h-24 w-10">
-                      <span
-                        className="brote-tallo absolute bottom-0 left-1/2 block h-full w-2 -translate-x-1/2 rounded-full bg-lime-700"
-                        style={{ height: `${Math.max(15, progreso)}%` }}
-                      />
-                      {progreso > 40 && (
-                        <span className="brote-hoja absolute bottom-[55%] left-1/2 block -translate-x-1/2 text-2xl">
-                          🌿
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-3 text-sm text-stone-400">
-                      {listaParaCosechar
-                        ? "Lista para cosechar"
-                        : `Creciendo… ${transcurridos}/${CICLO_LEDGERS} ledgers`}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={cosechar}
-                      disabled={!listaParaCosechar || cosechando}
-                      className="mt-4 w-full rounded-xl bg-lime-600 px-4 py-3 font-semibold text-stone-950 transition hover:bg-lime-500 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {cosechando ? "Cosechando…" : "Cosechar"}
-                    </button>
-                  </div>
-                )}
+              <div className="mt-6 flex justify-center">
+                <GameWorld
+                  parcelas={parcelas}
+                  ledgerActual={ledgerActual}
+                  cicloLedgers={CICLO_LEDGERS}
+                  ocupado={ocupado}
+                  onSembrar={sembrar}
+                  onCosechar={cosechar}
+                />
               </div>
+
+              {ocupado && (
+                <p className="mt-4 flex items-center justify-center gap-2 text-xs text-stone-500">
+                  <Loader2 className="animate-spin" size={14} /> esperando confirmación…
+                </p>
+              )}
 
               {error && (
                 <p className="mt-4 rounded-lg bg-rose-950/60 px-3 py-2 text-sm text-rose-300">
@@ -322,11 +309,12 @@ export default function App() {
             Cómo funciona
           </h2>
           <p className="mt-2">
-            Sembrar aprueba y cobra USDC de Testnet con <code>approve</code> +{" "}
-            <code>transfer_from</code>; ese monto queda guardado en el contrato hasta que el
-            ciclo de crecimiento termina. Cosechar reparte o devuelve esos fondos según el
-            resultado, y en una cosecha buena además acuña <b>BROTE</b>, un token del que sólo
-            este contrato es administrador.
+            La primera siembra aprueba (<code>approve</code>) un cupo grande de USDC de Testnet a
+            favor del contrato, así las siguientes sólo necesitan la firma de{" "}
+            <code>plant</code> (que cobra con <code>transfer_from</code>). Ese monto queda
+            guardado en el contrato hasta que el ciclo de crecimiento termina. Cosechar reparte o
+            devuelve esos fondos según el resultado, y en una cosecha buena además acuña{" "}
+            <b>BROTE</b>, un token del que sólo este contrato es administrador.
           </p>
         </footer>
       </div>
