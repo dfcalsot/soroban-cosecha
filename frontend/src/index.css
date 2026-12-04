@@ -3,18 +3,39 @@
 @theme {
   --font-display: "Fraunces", "Georgia", serif;
   --font-body: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-dato: "Space Mono", "IBM Plex Mono", monospace;
+
+  --color-papel: #ddc98a;
+  --color-papel-oscuro: #cbb473;
+  --color-tinta: #2b2013;
+  --color-hoja: #3e6b35;
+  --color-sello: #b8791e;
+  --color-barro: #9c5234;
 }
 
 body {
-  @apply bg-[#0a0f0c] text-stone-100;
+  @apply bg-[#cbb473] text-[#2b2013];
+  font-family: var(--font-body);
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 27px,
+    rgba(43, 32, 19, 0.055) 28px
+  );
 }
 
-@keyframes cosecha-brillo {
+@keyframes sello-golpe {
   0% {
-    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.45);
+    transform: scale(1.5) rotate(-8deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.94) rotate(-8deg);
+    opacity: 1;
   }
   100% {
-    box-shadow: 0 0 0 18px rgba(250, 204, 21, 0);
+    transform: scale(1) rotate(-8deg);
+    opacity: 1;
   }
 }
 
@@ -32,11 +53,9 @@ body {
   0%,
   100% {
     transform: scale(1);
-    filter: drop-shadow(0 0 0 rgba(250, 204, 21, 0));
   }
   50% {
-    transform: scale(1.06);
-    filter: drop-shadow(0 0 7px rgba(250, 204, 21, 0.65));
+    transform: scale(1.05);
   }
 }
 
@@ -90,20 +109,9 @@ body {
   }
 }
 
-.tierra-textura {
-  background-image:
-    radial-gradient(ellipse 65% 40% at 50% 0%, rgba(132, 204, 22, 0.16), transparent 70%),
-    radial-gradient(circle at 12% 15%, rgba(168, 85, 247, 0.12), transparent 45%),
-    radial-gradient(circle at 88% 20%, rgba(34, 197, 94, 0.1), transparent 40%),
-    linear-gradient(180deg, #0d1711 0%, #0a120d 30%, #080f0a 60%, #050a06 100%);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .cosecha-exito {
-    animation: cosecha-brillo 1.4s ease-out 1;
-  }
-  .parcela-lista {
-    animation: cosecha-brillo 1.6s ease-out infinite;
+    animation: sello-golpe 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.2) 1;
   }
   .brote-crece {
     animation: brote-mecer 2.2s ease-in-out infinite;

@@ -106,3 +106,23 @@ condición sin trabajo extra.
 trustline de USDC *antes* de poder recibir un `transfer` de ese SAC, aunque
 el envío lo dispare un contrato. `deploy.sh` ahora le agrega esa trustline
 a la cuenta que hace de tesorería antes de desplegar.
+
+## 2026-12-04 — Rediseño visual: de juego neon a cuaderno de cooperativa
+
+El frontend original (fondo oscuro, acento verde/violeta neon, maceta con
+gradiente radial, granjero "clipart") se sintió genérico una vez terminado
+-- la paleta neon imitaba a Yield Bud Empire sin razón propia, ya que La
+Parcela no es una migración de ese juego sino una idea aparte.
+
+**Decisión:** reemplazar esa dirección por un tema de xilografía/cuaderno
+contable -- papel kraft diurno, tinta, formas planas con contorno grueso
+(sin gradientes ni glow), con el ocre del sello como único acento para
+"lista para cosechar". Encaja con lo que el contrato realmente hace (una
+cooperativa transparente que reparte fondos reales) en vez de imitar un
+juego mobile. El panel de "Transparencia" pasó de tarjetas de stats con
+eyebrows en mayúsculas a un libro de renglones con regla punteada, y el
+link al contrato pasó de texto plano a un sello circular.
+
+**Se descartó:** cambiar el concepto del juego o los contratos -- la
+mecánica de sembrar/cosechar en una grilla de 9 parcelas ya cumple lo que
+pide la tarea; el rechazo era puramente de dirección de arte y UX.

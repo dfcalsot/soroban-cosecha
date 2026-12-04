@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, Loader2, Wallet } from "lucide-react";
+import { Check, CloudRain, Loader2, Sprout, Wallet } from "lucide-react";
 import {
   CICLO_LEDGERS,
   COSECHA_ID,
@@ -265,52 +265,57 @@ export default function App() {
   }
 
   return (
-    <div className="tierra-textura relative min-h-screen px-4 py-10 sm:py-16">
-      <div className="mx-auto max-w-2xl">
-        <header className="text-center">
-          <h1
-            className="text-4xl font-bold text-lime-50 sm:text-5xl"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            🌱 La Parcela
-          </h1>
-          <p className="mx-auto mt-3 max-w-md text-sm text-stone-400">
-            Caminá hasta una parcela y hacé clic: vacía la sembrás con USDC de Testnet, lista la
-            cosechás. El contrato reparte o devuelve según el resultado — y a veces te deja algo
-            de <b>BROTE</b> de propina.
-          </p>
+    <div className="relative min-h-screen px-4 py-10 sm:py-16">
+      <div className="mx-auto max-w-2xl border-[3px] border-[#2b2013] bg-[#ddc98a] p-6 shadow-[6px_6px_0_#2b2013] sm:p-9">
+        <header className="flex items-start justify-between gap-4 border-b-[3px] border-[#2b2013] pb-5">
+          <div>
+            <h1 className="font-display text-3xl font-bold text-[#2b2013] sm:text-4xl">
+              La Parcela
+            </h1>
+            <p className="mt-1 text-sm text-[#5a4228]">Cuaderno de la cooperativa · Stellar Testnet</p>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-[#2b2013]/80">
+              Caminá hasta una parcela y hacé clic: vacía la sembrás con USDC de Testnet, lista la
+              cosechás. El contrato reparte o devuelve según el resultado — y a veces te deja algo
+              de <b>BROTE</b> de propina.
+            </p>
+          </div>
           <a
             href={explorerContrato(COSECHA_ID)}
             target="_blank"
             rel="noreferrer"
-            className="mt-2 inline-flex items-center gap-1 text-xs text-stone-500 hover:text-stone-300"
+            className="group grid h-20 w-20 shrink-0 place-items-center rounded-full border-2 border-[#b8791e] text-[#b8791e] transition hover:bg-[#b8791e]/10"
+            style={{ transform: "rotate(-6deg)" }}
+            title={COSECHA_ID}
           >
-            {COSECHA_ID}
-            <ExternalLink size={12} />
+            <span className="absolute h-14 w-14 rounded-full border border-[#b8791e]/50" />
+            <span className="flex flex-col items-center gap-0.5">
+              <Sprout size={16} />
+              <span className="font-dato text-[9px] leading-none">contrato</span>
+            </span>
           </a>
         </header>
 
-        <section className="mt-8 rounded-2xl border border-stone-800 bg-stone-900/60 p-6">
-          <div className="flex items-center justify-between rounded-xl bg-stone-800/70 px-4 py-3 text-sm">
+        <section className="mt-6 border-2 border-[#2b2013] bg-[#e8d9a0] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-dashed border-[#2b2013]/35 pb-4">
             {address ? (
               <>
-                <span className="flex items-center gap-2 text-stone-300">
-                  <Wallet size={16} className="text-lime-400" />
+                <span className="flex items-center gap-2 font-dato text-sm text-[#2b2013]">
+                  <Wallet size={15} className="text-[#3e6b35]" />
                   {shortAddress(address)}
                 </span>
-                <span className="text-xs text-stone-500">
+                <span className="font-dato text-xs text-[#5a4228]">
                   {usdcPropio !== null && formatMonto(usdcPropio, "USDC")}
-                  {brotes !== null && brotes > 0n && ` · ${formatMonto(brotes, "BROTE")}`}
+                  {brotes !== null && brotes > 0n && `  ·  ${formatMonto(brotes, "BROTE")}`}
                 </span>
               </>
             ) : (
               <>
-                <span className="text-stone-400">Mirando la granja sin wallet conectada</span>
+                <span className="text-sm text-[#5a4228]">Mirando el campo sin wallet conectada</span>
                 <button
                   type="button"
                   onClick={() => connect()}
                   disabled={connecting}
-                  className="flex items-center gap-2 rounded-lg bg-lime-600 px-3 py-1.5 text-xs font-semibold text-stone-950 transition hover:bg-lime-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex items-center gap-2 border-2 border-[#2b2013] bg-[#b8791e] px-3 py-1.5 text-xs font-semibold text-[#2b2013] transition hover:bg-[#a66c19] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {connecting ? <Loader2 className="animate-spin" size={14} /> : <Wallet size={14} />}
                   {connecting ? "Conectando…" : "Conectar wallet"}
@@ -320,15 +325,15 @@ export default function App() {
           </div>
 
           {address && cuentaExiste === false && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-700/50 bg-amber-950/40 px-4 py-3 text-sm text-amber-200">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-2 border-[#9c5234] bg-[#9c5234]/10 px-4 py-3 text-sm text-[#2b2013]">
               <span>
-                Tu wallet nunca recibió fondos en Testnet -- necesitás XLM antes de poder jugar.
+                Tu wallet nunca recibió fondos en Testnet — necesitás XLM antes de poder jugar.
               </span>
               <button
                 type="button"
                 onClick={financiarCuenta}
                 disabled={financiando}
-                className="flex items-center gap-2 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-amber-50 transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex items-center gap-2 border-2 border-[#2b2013] bg-[#9c5234] px-3 py-1.5 text-xs font-semibold text-[#ddc98a] transition hover:bg-[#853f28] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {financiando ? <Loader2 className="animate-spin" size={14} /> : null}
                 {financiando ? "Financiando…" : "Financiar con friendbot"}
@@ -348,25 +353,29 @@ export default function App() {
           </div>
 
           {ocupado && (
-            <p className="mt-4 flex items-center justify-center gap-2 text-xs text-stone-500">
+            <p className="mt-4 flex items-center justify-center gap-2 text-xs text-[#5a4228]">
               <Loader2 className="animate-spin" size={14} /> esperando confirmación…
             </p>
           )}
 
           {error && (
-            <p className="mt-4 rounded-lg bg-rose-950/60 px-3 py-2 text-sm text-rose-300">{error}</p>
+            <p className="mt-4 border-2 border-[#9c5234] bg-[#9c5234]/10 px-3 py-2 text-sm text-[#2b2013]">
+              {error}
+            </p>
           )}
 
           {resultado && (
             <div
-              className={`cosecha-exito mt-6 rounded-2xl border p-5 text-center ${
-                resultado.exito
-                  ? "border-lime-800 bg-lime-950/40"
-                  : "border-stone-700 bg-stone-900/60"
+              className={`cosecha-exito mt-6 flex items-center gap-3 border-2 p-5 ${
+                resultado.exito ? "border-[#3e6b35] bg-[#3e6b35]/10" : "border-[#2b2013]/40"
               }`}
             >
-              <p className="text-2xl">{resultado.exito ? "🌾✨" : "🥀"}</p>
-              <p className="mt-2 text-sm text-stone-300">
+              {resultado.exito ? (
+                <Check size={28} className="shrink-0 text-[#3e6b35]" />
+              ) : (
+                <CloudRain size={28} className="shrink-0 text-[#2b2013]/60" />
+              )}
+              <p className="text-sm text-[#2b2013]">
                 {resultado.exito
                   ? `Cosecha buena: ${formatMonto(resultado.pagado_jugador, "USDC")} para vos, ${formatMonto(resultado.pagado_tesoreria, "USDC")} a la cooperativa, y ${formatMonto(resultado.brote_acunado, "BROTE")} de recompensa.`
                   : `Se perdió la cosecha: se te devolvió el 100% (${formatMonto(resultado.pagado_jugador, "USDC")}).`}
@@ -385,11 +394,9 @@ export default function App() {
           />
         </div>
 
-        <footer className="mt-6 rounded-2xl border border-stone-800/60 bg-stone-900/40 p-6 text-sm text-stone-500">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-            Cómo funciona
-          </h2>
-          <p className="mt-2">
+        <footer className="mt-6 border-2 border-[#2b2013] bg-[#e8d9a0] p-6 text-sm text-[#2b2013]/80">
+          <h2 className="font-display text-base font-semibold text-[#2b2013]">Cómo funciona</h2>
+          <p className="mt-2 leading-relaxed">
             La primera siembra aprueba (<code>approve</code>) un cupo grande de USDC de Testnet a
             favor del contrato, así las siguientes sólo necesitan la firma de{" "}
             <code>plant</code> (que cobra con <code>transfer_from</code>). Ese monto queda

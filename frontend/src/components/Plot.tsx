@@ -9,44 +9,64 @@ type Props = {
   onClick: () => void;
 };
 
+const TINTA = "#2b2013";
+const HOJA = "#3e6b35";
+const SELLO = "#b8791e";
+const BARRO = "#9c5234";
+const BARRO_OSCURO = "#7a3f27";
+
 function Planta({ etapa }: { etapa: 0 | 1 | 2 }) {
   if (etapa === 0) {
     return (
-      <g className="brote-crece" style={{ transformOrigin: "50px 70px" }}>
-        <path d="M50 70 Q 46 56 50 46" stroke="#86efac" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M50 56 Q 40 52 36 42" stroke="#4ade80" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M50 52 Q 60 48 64 40" stroke="#4ade80" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <g className="brote-crece" style={{ transformOrigin: "50px 72px" }}>
+        <path d="M50 72 Q46 58 50 46" stroke={TINTA} strokeWidth="5" fill="none" strokeLinecap="round" />
+        <path d="M50 72 Q46 58 50 46" stroke={HOJA} strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path
+          d="M50 56 Q38 52 34 42 Q46 42 50 56 Z"
+          fill={HOJA}
+          stroke={TINTA}
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+        />
       </g>
     );
   }
   if (etapa === 1) {
     return (
-      <g className="brote-crece" style={{ transformOrigin: "50px 72px" }}>
-        <path d="M50 72 Q 44 48 50 28" stroke="#22c55e" strokeWidth="4" fill="none" strokeLinecap="round" />
-        <ellipse cx="34" cy="46" rx="13" ry="7" fill="#4ade80" transform="rotate(-35 34 46)" />
-        <ellipse cx="66" cy="42" rx="13" ry="7" fill="#4ade80" transform="rotate(35 66 42)" />
-        <ellipse cx="40" cy="58" rx="11" ry="6" fill="#22c55e" transform="rotate(-25 40 58)" />
-        <ellipse cx="60" cy="56" rx="11" ry="6" fill="#22c55e" transform="rotate(25 60 56)" />
+      <g className="brote-crece" style={{ transformOrigin: "50px 74px" }}>
+        <path d="M50 74 Q43 48 50 26" stroke={TINTA} strokeWidth="5.5" fill="none" strokeLinecap="round" />
+        <path d="M50 74 Q43 48 50 26" stroke={HOJA} strokeWidth="3.5" fill="none" strokeLinecap="round" />
+        {[
+          { x: 30, y: 48, r: -30 },
+          { x: 70, y: 42, r: 30 },
+          { x: 36, y: 60, r: -20 },
+          { x: 64, y: 58, r: 20 },
+        ].map((h, i) => (
+          <g key={i} transform={`rotate(${h.r} ${h.x} ${h.y})`}>
+            <ellipse cx={h.x} cy={h.y} rx="13" ry="7" fill={HOJA} stroke={TINTA} strokeWidth="2.5" />
+          </g>
+        ))}
       </g>
     );
   }
   return (
-    <g className="brote-listo" style={{ transformOrigin: "50px 74px" }}>
-      <path d="M50 74 Q 44 44 50 22" stroke="#16a34a" strokeWidth="4" fill="none" strokeLinecap="round" />
-      {[0, 1, 2, 3].map((i) => (
-        <ellipse
-          key={i}
-          cx={50 + (i % 2 === 0 ? -16 : 16)}
-          cy={32 + i * 11}
-          rx="10"
-          ry="15"
-          fill="#a3e635"
-          stroke="#65a30d"
-          strokeWidth="1.5"
-          transform={`rotate(${i % 2 === 0 ? -28 : 28} ${50 + (i % 2 === 0 ? -16 : 16)} ${32 + i * 11})`}
-        />
+    <g className="brote-listo" style={{ transformOrigin: "50px 76px" }}>
+      <path d="M50 76 Q44 44 50 20" stroke={TINTA} strokeWidth="5.5" fill="none" strokeLinecap="round" />
+      <path d="M50 76 Q44 44 50 20" stroke={HOJA} strokeWidth="3.5" fill="none" strokeLinecap="round" />
+      {[0, 1, 2].map((i) => (
+        <g key={i} transform={`rotate(${i % 2 === 0 ? -30 : 30} ${50 + (i % 2 === 0 ? -15 : 15)} ${34 + i * 12})`}>
+          <ellipse
+            cx={50 + (i % 2 === 0 ? -15 : 15)}
+            cy={34 + i * 12}
+            rx="9"
+            ry="14"
+            fill={SELLO}
+            stroke={TINTA}
+            strokeWidth="2.5"
+          />
+        </g>
       ))}
-      <circle cx="50" cy="24" r="7" fill="#d9f99d" />
+      <circle cx="50" cy="22" r="7" fill={SELLO} stroke={TINTA} strokeWidth="2.5" />
     </g>
   );
 }
@@ -59,46 +79,73 @@ export default function Plot({
   seleccionada,
   onClick,
 }: Props) {
+  const progreso = estado === "lista" ? 1 : Math.min(1, transcurridos / cicloLedgers);
+  const circunferencia = 2 * Math.PI * 46;
+  const anilloColor = estado === "lista" ? SELLO : HOJA;
+
   return (
     <button
       type="button"
       onClick={onClick}
       title={
         estado === "creciendo"
-          ? `Creciendo… ${transcurridos}/${cicloLedgers} ledgers`
+          ? `Creciendo — ledger ${transcurridos} de ${cicloLedgers}`
           : estado === "lista"
             ? "Lista para cosechar"
             : "Parcela vacía — sembrar"
       }
-      className={`relative h-24 w-24 overflow-visible rounded-xl transition sm:h-28 sm:w-28 ${
-        seleccionada ? "drop-shadow-[0_0_12px_rgba(163,230,53,0.55)]" : ""
-      } ${estado === "lista" ? "drop-shadow-[0_0_10px_rgba(250,204,21,0.4)]" : ""}`}
+      className="relative h-24 w-24 overflow-visible sm:h-28 sm:w-28"
     >
       <svg viewBox="0 0 100 100" className="h-full w-full">
-        <defs>
-          <radialGradient id={`maceta-${estado}`} cx="50%" cy="30%" r="70%">
-            <stop offset="0%" stopColor="#1e2b22" />
-            <stop offset="100%" stopColor="#0a120d" />
-          </radialGradient>
-        </defs>
-        <ellipse cx="50" cy="80" rx="44" ry="13" fill="#000" opacity="0.55" />
-        <ellipse
-          cx="50"
-          cy="72"
-          rx="42"
-          ry="22"
-          fill={`url(#maceta-${estado})`}
-          stroke={seleccionada ? "#a3e635" : estado === "lista" ? "#facc15" : "#2d4a37"}
-          strokeWidth={seleccionada || estado === "lista" ? 2.5 : 1.5}
+        {estado !== "vacia" && (
+          <circle
+            cx="50"
+            cy="50"
+            r="46"
+            fill="none"
+            stroke={anilloColor}
+            strokeWidth={estado === "lista" ? 3 : 2}
+            strokeDasharray={circunferencia}
+            strokeDashoffset={circunferencia * (1 - progreso)}
+            strokeLinecap="round"
+            transform="rotate(-90 50 50)"
+            opacity={estado === "lista" ? 1 : 0.7}
+          />
+        )}
+        <ellipse cx="50" cy="83" rx="30" ry="6" fill={TINTA} opacity="0.22" />
+        <path
+          d="M26 66 L32 84 Q50 90 68 84 L74 66 Z"
+          fill={BARRO}
+          stroke={TINTA}
+          strokeWidth="3"
+          strokeLinejoin="round"
         />
+        <ellipse cx="50" cy="66" rx="24" ry="8" fill={BARRO_OSCURO} stroke={TINTA} strokeWidth="3" />
+        <ellipse cx="50" cy="65" rx="19" ry="5.5" fill={seleccionada ? "#5a4228" : "#3a2a18"} />
         {estado === "vacia" && (
-          <>
-            <circle cx="28" cy="76" r="1.6" fill="#4ade80" opacity="0.7" />
-            <circle cx="70" cy="70" r="1.3" fill="#a855f7" opacity="0.6" />
-            <circle cx="52" cy="84" r="1.1" fill="#4ade80" opacity="0.5" />
-          </>
+          <g stroke={TINTA} strokeWidth="1.6" opacity="0.6" strokeLinecap="round">
+            <path d="M38 65 h6" />
+            <path d="M48 63 h7" />
+            <path d="M58 66 h6" />
+          </g>
         )}
         {estado !== "vacia" && <Planta etapa={etapa} />}
+        {estado === "lista" && (
+          <g transform="translate(76 24) rotate(-12)">
+            <circle r="11" fill="#ddc98a" stroke={SELLO} strokeWidth="2.5" />
+            <path d="M-4 0 L-1 4 L5 -4" stroke={SELLO} strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        )}
+        {seleccionada && (
+          <path
+            d="M26 66 L32 84 Q50 90 68 84 L74 66 Z"
+            fill="none"
+            stroke={TINTA}
+            strokeWidth="2"
+            strokeDasharray="3 4"
+            opacity="0.5"
+          />
+        )}
       </svg>
     </button>
   );
