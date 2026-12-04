@@ -1,8 +1,9 @@
 import { useState } from "react";
 import Plot, { type EstadoParcela } from "./Plot";
+import Granjero from "./Granjero";
 import type { Parcela } from "../lib/cosecha";
 
-const TAMANO_TILE = 96; // px, incluye gap — ver gap-2 (8px) + 88px de tile en sm
+const TAMANO_TILE = 96; // px -- coincide con el h-24/w-24 de Plot
 const GAP = 8;
 const COLUMNAS = 3;
 const DURACION_CAMINATA_MS = 420;
@@ -88,14 +89,16 @@ export default function GameWorld({
         })}
       </div>
       <div
-        className="pointer-events-none absolute flex h-20 w-20 items-center justify-center text-4xl transition-all ease-out sm:h-24 sm:w-24"
+        className="pointer-events-none absolute flex items-end justify-center transition-all ease-out"
         style={{
           left: avatarLeft,
           top: avatarTop,
+          width: TAMANO_TILE,
+          height: TAMANO_TILE,
           transitionDuration: `${DURACION_CAMINATA_MS}ms`,
         }}
       >
-        <span className={caminando ? "andariego" : ""}>🧑‍🌾</span>
+        <Granjero caminando={caminando} />
       </div>
     </div>
   );
