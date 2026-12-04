@@ -95,7 +95,7 @@ export default function App() {
     return () => clearInterval(id);
   }, [address, refrescarJugador]);
 
-  async function connect() {
+  async function connect(): Promise<string | null> {
     setError(null);
     setConnecting(true);
     try {
@@ -115,8 +115,10 @@ export default function App() {
         throw new Error(`Tu wallet está en "${network.network}". Cambiala a Testnet para jugar.`);
       }
       setAddress(access.address);
+      return access.address;
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo conectar la wallet.");
+      return null;
     } finally {
       setConnecting(false);
     }
@@ -138,15 +140,17 @@ export default function App() {
   }
 
   async function sembrar(plotId: number) {
-    if (!address) return;
     setError(null);
     setResultado(null);
     setOcupado(true);
     try {
-      await asegurarAllowance(address);
+      const jugador = address ?? (await connect());
+      if (!jugador) return;
 
-      const cosecha = cosechaClient(address);
-      const sembrar = await cosecha.plant({ player: address, plot_id: plotId });
+      await asegurarAllowance(jugador);
+
+      const cosecha = cosechaClient(jugador);
+      const sembrar = await cosecha.plant({ player: jugador, plot_id: plotId });
       const enviado = await sembrar.signAndSend();
       if (enviado.result.isErr()) {
         throw new Error(`El contrato rechazó la siembra: ${enviado.result.unwrapErr().message}`);
@@ -161,7 +165,7 @@ export default function App() {
         },
         ...prev,
       ]);
-      await Promise.all([refrescarJugador(address), refrescarTransparencia()]);
+      await Promise.all([refrescarJugador(jugador), refrescarTransparencia()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo sembrar la parcela.");
     } finally {
@@ -170,12 +174,14 @@ export default function App() {
   }
 
   async function cosechar(plotId: number) {
-    if (!address) return;
     setError(null);
     setOcupado(true);
     try {
-      const cosecha = cosechaClient(address);
-      const asamblada = await cosecha.harvest({ player: address, plot_id: plotId });
+      const jugador = address ?? (await connect());
+      if (!jugador) return;
+
+      const cosecha = cosechaClient(jugador);
+      const asamblada = await cosecha.harvest({ player: jugador, plot_id: plotId });
       const enviada = await asamblada.signAndSend();
       const valor = enviada.result;
       if (valor.isOk()) {
@@ -193,7 +199,7 @@ export default function App() {
           ...prev,
         ]);
       }
-      await Promise.all([refrescarJugador(address), refrescarTransparencia()]);
+      await Promise.all([refrescarJugador(jugador), refrescarTransparencia()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cosechar la parcela.");
     } finally {
@@ -228,19 +234,9 @@ export default function App() {
         </header>
 
         <section className="mt-8 rounded-2xl border border-stone-800 bg-stone-900/60 p-6">
-          {!address ? (
-            <button
-              type="button"
-              onClick={connect}
-              disabled={connecting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-lime-600 px-4 py-3 font-semibold text-stone-950 transition hover:bg-lime-500 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {connecting ? <Loader2 className="animate-spin" size={18} /> : <Wallet size={18} />}
-              {connecting ? "Conectando…" : "Conectar wallet"}
-            </button>
-          ) : (
-            <>
-              <div className="flex items-center justify-between rounded-xl bg-stone-800/70 px-4 py-3 text-sm">
+          <div className="flex items-center justify-between rounded-xl bg-stone-800/70 px-4 py-3 text-sm">
+            {address ? (
+              <>
                 <span className="flex items-center gap-2 text-stone-300">
                   <Wallet size={16} className="text-lime-400" />
                   {shortAddress(address)}
@@ -249,48 +245,59 @@ export default function App() {
                   {usdcPropio !== null && formatMonto(usdcPropio, "USDC")}
                   {brotes !== null && brotes > 0n && ` · ${formatMonto(brotes, "BROTE")}`}
                 </span>
-              </div>
-
-              <div className="mt-6 flex justify-center">
-                <GameWorld
-                  parcelas={parcelas}
-                  ledgerActual={ledgerActual}
-                  cicloLedgers={CICLO_LEDGERS}
-                  ocupado={ocupado}
-                  onSembrar={sembrar}
-                  onCosechar={cosechar}
-                />
-              </div>
-
-              {ocupado && (
-                <p className="mt-4 flex items-center justify-center gap-2 text-xs text-stone-500">
-                  <Loader2 className="animate-spin" size={14} /> esperando confirmación…
-                </p>
-              )}
-
-              {error && (
-                <p className="mt-4 rounded-lg bg-rose-950/60 px-3 py-2 text-sm text-rose-300">
-                  {error}
-                </p>
-              )}
-
-              {resultado && (
-                <div
-                  className={`cosecha-exito mt-6 rounded-2xl border p-5 text-center ${
-                    resultado.exito
-                      ? "border-lime-800 bg-lime-950/40"
-                      : "border-stone-700 bg-stone-900/60"
-                  }`}
+              </>
+            ) : (
+              <>
+                <span className="text-stone-400">Mirando la granja sin wallet conectada</span>
+                <button
+                  type="button"
+                  onClick={() => connect()}
+                  disabled={connecting}
+                  className="flex items-center gap-2 rounded-lg bg-lime-600 px-3 py-1.5 text-xs font-semibold text-stone-950 transition hover:bg-lime-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <p className="text-2xl">{resultado.exito ? "🌾✨" : "🥀"}</p>
-                  <p className="mt-2 text-sm text-stone-300">
-                    {resultado.exito
-                      ? `Cosecha buena: ${formatMonto(resultado.pagado_jugador, "USDC")} para vos, ${formatMonto(resultado.pagado_tesoreria, "USDC")} a la cooperativa, y ${formatMonto(resultado.brote_acunado, "BROTE")} de recompensa.`
-                      : `Se perdió la cosecha: se te devolvió el 100% (${formatMonto(resultado.pagado_jugador, "USDC")}).`}
-                  </p>
-                </div>
-              )}
-            </>
+                  {connecting ? <Loader2 className="animate-spin" size={14} /> : <Wallet size={14} />}
+                  {connecting ? "Conectando…" : "Conectar wallet"}
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="mt-6 flex justify-center">
+            <GameWorld
+              parcelas={parcelas}
+              ledgerActual={ledgerActual}
+              cicloLedgers={CICLO_LEDGERS}
+              ocupado={ocupado}
+              onSembrar={sembrar}
+              onCosechar={cosechar}
+            />
+          </div>
+
+          {ocupado && (
+            <p className="mt-4 flex items-center justify-center gap-2 text-xs text-stone-500">
+              <Loader2 className="animate-spin" size={14} /> esperando confirmación…
+            </p>
+          )}
+
+          {error && (
+            <p className="mt-4 rounded-lg bg-rose-950/60 px-3 py-2 text-sm text-rose-300">{error}</p>
+          )}
+
+          {resultado && (
+            <div
+              className={`cosecha-exito mt-6 rounded-2xl border p-5 text-center ${
+                resultado.exito
+                  ? "border-lime-800 bg-lime-950/40"
+                  : "border-stone-700 bg-stone-900/60"
+              }`}
+            >
+              <p className="text-2xl">{resultado.exito ? "🌾✨" : "🥀"}</p>
+              <p className="mt-2 text-sm text-stone-300">
+                {resultado.exito
+                  ? `Cosecha buena: ${formatMonto(resultado.pagado_jugador, "USDC")} para vos, ${formatMonto(resultado.pagado_tesoreria, "USDC")} a la cooperativa, y ${formatMonto(resultado.brote_acunado, "BROTE")} de recompensa.`
+                  : `Se perdió la cosecha: se te devolvió el 100% (${formatMonto(resultado.pagado_jugador, "USDC")}).`}
+              </p>
+            </div>
           )}
         </section>
 
