@@ -180,35 +180,39 @@ impl Cosecha {
 
         let tirada: u64 = env.prng().gen_range(0u64..100);
         let exito = tirada < PROBABILIDAD_EXITO;
-        let usdc = token::Client::new(&env, &config.usdc_token);
-        let resultado = if exito {
+
+        let (pagado_jugador, pagado_tesoreria, brote_acunado) = if exito {
             let pagado_jugador = PRECIO_SIEMBRA * PORCENTAJE_JUGADOR_BPS / 10_000;
-            let pagado_tesoreria = PRECIO_SIEMBRA - pagado_jugador;
-
-            usdc.transfer(&env.current_contract_address(), &player, &pagado_jugador);
-            if pagado_tesoreria > 0 {
-                usdc.transfer(
-                    &env.current_contract_address(),
-                    &config.tesoreria,
-                    &pagado_tesoreria,
-                );
-            }
-            BroteClient::new(&env, &config.brote_token).mint(&player, &RECOMPENSA_BROTE);
-
-            ResultadoCosecha {
-                exito: true,
-                pagado_jugador,
-                pagado_tesoreria,
-                brote_acunado: RECOMPENSA_BROTE,
-            }
+            (pagado_jugador, PRECIO_SIEMBRA - pagado_jugador, RECOMPENSA_BROTE)
         } else {
-            usdc.transfer(&env.current_contract_address(), &player, &PRECIO_SIEMBRA);
-            ResultadoCosecha {
-                exito: false,
-                pagado_jugador: PRECIO_SIEMBRA,
-                pagado_tesoreria: 0,
-                brote_acunado: 0,
-            }
+            (PRECIO_SIEMBRA, 0i128, 0i128)
+        };
+
+        // Las tres llamadas de abajo se hacen siempre, aunque algún monto
+        // sea 0: Soroban calcula el footprint de la transacción simulándola
+        // ANTES de que se conozca el resultado real del prng en el ledger
+        // (la entropía de la simulación no es la misma que la de la
+        // ejecución real). Si una rama tocara una clave de storage que la
+        // otra no toca (por ejemplo, sólo escribir en la tesorería cuando
+        // hay éxito), una partida que resulta distinta a la simulada
+        // fallaría en el nodo con "outside of the footprint". Ejecutando
+        // siempre las tres transferencias (con 0 cuando no corresponde) el
+        // conjunto de claves tocadas es el mismo sin importar qué rama
+        // termine tomando la ejecución real.
+        let usdc = token::Client::new(&env, &config.usdc_token);
+        usdc.transfer(&env.current_contract_address(), &player, &pagado_jugador);
+        usdc.transfer(
+            &env.current_contract_address(),
+            &config.tesoreria,
+            &pagado_tesoreria,
+        );
+        BroteClient::new(&env, &config.brote_token).mint(&player, &brote_acunado);
+
+        let resultado = ResultadoCosecha {
+            exito,
+            pagado_jugador,
+            pagado_tesoreria,
+            brote_acunado,
         };
 
         env.storage().persistent().remove(&key);
