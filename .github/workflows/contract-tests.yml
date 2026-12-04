@@ -1,0 +1,25 @@
+name: Tests del contrato
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "contract/**"
+      - ".github/workflows/contract-tests.yml"
+  pull_request:
+    paths:
+      - "contract/**"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contract
+      - run: cargo test
+        working-directory: contract
