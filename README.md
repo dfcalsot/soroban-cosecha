@@ -32,31 +32,49 @@ plata real moviéndose en Testnet, no una demo de maqueta.
 
 ## Cómo se juega
 
-Una granja de 9 parcelas (grilla 3×3). Un personaje camina hasta la que
-hagas clic, y ahí se dispara la acción según su estado:
+Una granja de acción: tu granjero camina libremente por un campo con 9
+macetas (3×3) y un pozo. Se mueve con **WASD o las flechas**; en el
+celular, con la cruceta y el botón de acción en pantalla. **E o Espacio**
+actúa sobre lo que tengas al lado. El campo se puede recorrer sin wallet:
+se pide recién al sembrar.
 
 1. Entrás con [Freighter](https://freighter.app) en Testnet.
 2. Conseguís USDC de Testnet si no tenés: [faucet.circle.com](https://faucet.circle.com)
    (elegí "Stellar", pegá tu dirección) o `npx @sozu/faucet@latest claim`
    desde la terminal, que genera una cuenta nueva ya con trustline y fondos.
-3. **Clic en una parcela vacía → sembrás** (5.00 USDC). La primera vez tu
-   wallet firma un `approve` con un cupo grande de USDC a favor del
-   contrato (para no tener que aprobar de nuevo en cada parcela); después,
-   cada siembra sólo pide la firma de `plant`, que cobra con
-   `transfer_from`.
-4. Esperás el ciclo de crecimiento de esa parcela (acortado a 12 ledgers,
-   ~60s, para que quepa en una demo en vivo -- en Yield Bud Empire un
-   cultivo real tarda de días a meses; la proporción del diseño es la
-   misma). Mientras crece, se ve en 3 etapas (🌱→🌿→🌾).
-5. **Clic en una parcela lista → cosechás**: el contrato decide con su
-   propio PRNG si salió bien (~70%) o mal (~30%).
-   - Si sale bien: 80% de vuelta para vos, 20% a una tesorería, y además
-     se acuñan 100 `BROTE` (el token de recompensa) a tu nombre.
-   - Si sale mal: se te devuelve el 100% del USDC. No se acuña nada.
+3. **Junto a una maceta vacía, acción → sembrás** (5.00 USDC). La primera
+   vez tu wallet firma un `approve` con un cupo grande de USDC a favor del
+   contrato; después, cada siembra sólo pide la firma de `plant`, que cobra
+   con `transfer_from`.
+4. **Mientras crece** (12 ledgers, ~60 s, tomados del contrato) hay que
+   cuidarla en tiempo real:
+   - El **agua** de cada planta baja; si llega a 0, pierde vida. Se llena la
+     regadera en el pozo (alcanza para 5 riegos) y se riega con la acción.
+   - Sale **maleza**: arrancala con la acción, o roba agua más rápido.
+   - Llegan **cuervos** a picotear una planta: si te acercás, se espantan y
+     sumás puntos; si no, le quitan vida.
+5. **Cuando madura** hay una ventana de 60 ledgers (~5 minutos) para
+   cosechar; la cuenta regresiva ("se pudre 3:12") sale de los ledgers del
+   contrato. **Cosechar** es una transacción: el contrato decide con su PRNG
+   si salió bien (~70 %) o mal (~30 %).
+   - Bien: 80 % de vuelta para vos, 20 % a la tesorería, y 100 `BROTE`.
+   - Mal: se te devuelve el 100 % del USDC. No se acuña nada.
+6. **Si llegás tarde** la cosecha se pudre: el jugador no recibe nada, los
+   5 USDC van a la tesorería y no se acuña `BROTE`. La parcela queda
+   podrida hasta que alguien la **composta** (`compostar`), que manda esos
+   fondos a la tesorería y la libera.
 
-Podés tener varias parcelas sembradas a la vez, cada una en su propio
-ciclo -- el contrato ya soportaba `plot_id` arbitrario desde el principio,
-así que pasar de una parcela a una grilla fue un cambio sólo de frontend.
+### Qué decide el dinero y qué no
+
+El cuidado (agua, maleza, cuervos) da **puntos y estrellas de calidad**, y
+eso se calcula y se guarda **solo en tu navegador** (`localStorage`). El
+contrato no puede ver lo que pasa en el navegador, así que **no cambia el
+dinero**: regar bien no sube el 70 % de éxito ni el reparto. La calidad es
+tuya; el dinero lo decide el contrato. Lo único que el contrato exige sobre
+tiempo es el plazo de cosecha. La UI dice esto en varios lugares a propósito.
+
+Podés tener varias parcelas sembradas a la vez, cada una en su propio ciclo
+(el contrato soporta `plot_id` arbitrario desde el principio).
 
 ## El contrato (`contract/`)
 
@@ -69,9 +87,17 @@ Dos contratos en un mismo workspace Cargo:
   una parcela. Los fondos quedan guardados en el balance del contrato.
 - `harvest(player, plot_id)`: resuelve la parcela con `env.prng()` y
   reparte o devuelve según el resultado (ver más abajo por qué **siempre**
-  ejecuta las tres transferencias, aunque algún monto sea 0).
-- Vistas: `balance()` (saldo de USDC del contrato), `plot(player, plot_id)`,
-  `total_planted()`, `total_harvested()`, `brote_supply()`.
+  ejecuta las tres transferencias, aunque algún monto sea 0). Si
+  `transcurridos > CICLO_LEDGERS + VENTANA_COSECHA_LEDGERS` (12 + 60) la
+  cosecha está podrida: jugador 0, tesorería 100 %, `BROTE` 0, y
+  `ResultadoCosecha.podrida = true`.
+- `compostar(player, plot_id)`: **sin `require_auth` a propósito**. Cualquiera
+  puede llamarla, pero solo después de que venció la ventana (antes falla
+  con `AunSeEstaEsperando`); manda la siembra a la tesorería y libera la
+  parcela, así ningún fondo queda atascado si el jugador abandona.
+- Vistas: `balance()`, `plot(player, plot_id)`, `total_planted()`,
+  `total_harvested()`, `brote_supply()`, `ventana_ledgers()` y
+  `ciclo_ledgers()` (el frontend lee de ahí en vez de hardcodear).
 
 ### `contracts/brote` -- el token de recompensa
 
@@ -112,6 +138,11 @@ fondos:
   dirección aleatoria intenta cosechar la parcela de otro jugador sin su
   firma y falla.
 
+Y los del plazo de cosecha: cosechar tarde manda todo a la tesorería con
+`podrida = true`; justo en el límite de la ventana todavía no se pudre;
+`compostar` antes del plazo falla con su error propio; después del plazo
+funciona sin la firma del jugador.
+
 ```bash
 cd contract
 cargo test
@@ -149,11 +180,17 @@ React 19 + Vite + TypeScript + Tailwind v4, mismo stack que
 - `src/lib/cosecha.ts` -- arma los clientes de los 3 contratos (`cosecha`,
   `brote`, el USDC de Testnet) y la firma con Freighter.
 - `src/App.tsx` -- conectar wallet, allowance grande en la primera siembra,
-  y orquesta `GameWorld`.
-- `src/components/GameWorld.tsx` -- la grilla de 9 parcelas y el personaje
-  que camina al clic (sólo interacción/animación; no sabe nada de Soroban).
-- `src/components/Plot.tsx` -- una parcela: su estado visual según el
-  progreso del ciclo (vacía / 3 etapas de crecimiento / lista).
+  y las tres transacciones del juego (`plant`, `harvest`, `compostar`).
+- `src/lib/juego.ts` -- reducer **puro** del campo: movimiento, colisiones
+  con macetas, pozo y bordes, agua, maleza, cuervos y puntaje. Sin red ni
+  DOM; se prueba con Vitest (`juego.test.ts`). La cadena entra como una
+  acción (`cadena`) con el ledger y las parcelas leídas del contrato.
+- `src/components/GameWorld.tsx` -- bucle con `requestAnimationFrame`,
+  teclado, HUD, aviso contextual y persistencia local de puntos.
+- `src/components/Campo.tsx`, `Maceta.tsx`, `Granjero.tsx` -- el campo en
+  SVG propio (sin emojis como sprites), ordenado por profundidad.
+- `src/components/ControlesTactiles.tsx`, `Tutorial.tsx` -- cruceta y botón
+  para el celular; guía corta que sale la primera vez.
 - `src/components/Transparencia.tsx` -- saldo vivo del contrato, supply de
   `BROTE`, contadores, y los movimientos de la sesión enlazados a Stellar
   Expert. Funciona incluso sin wallet conectada (simula las vistas contra
@@ -170,7 +207,9 @@ npm test          # Vitest
 ### Verificar el flujo real sin Freighter
 
 `scripts/e2e-check.ts` ejercita el mismo `Client` que usa la UI --
-`approve` → `plant` → esperar el ciclo → `harvest` -- firmando con una
+`approve` → `plant` → esperar el ciclo → `harvest` (comprueba que no salga
+podrida) -- y con `PROBAR_PODRIDA=1`, una segunda siembra que se deja vencer
+para verificar `compostar` -- firmando con una
 cuenta de prueba que ya tenga USDC de Testnet (a diferencia de
 `soroban-rps-arena`, acá no alcanza con friendbot: friendbot sólo da XLM,
 no USDC). La forma más simple de conseguir esa cuenta:
@@ -179,7 +218,7 @@ no USDC). La forma más simple de conseguir esa cuenta:
 npx @sozu/faucet@latest claim
 # te da una dirección y un secret con USDC de Testnet y su trustline ya listos
 
-JUGADOR_SECRET=S... npm run verify:e2e
+JUGADOR_SECRET=S... npm run verify:e2e          # o PROBAR_PODRIDA=1 JUGADOR_SECRET=S... ...
 ```
 
 ### Página de transparencia sin indexador
@@ -194,12 +233,13 @@ vivo leídos directamente del contrato, no acumulados localmente.
 
 ```
 contract/                       workspace de Cargo
-  contracts/cosecha/            contrato del juego (plant, harvest, vistas)
+  contracts/cosecha/            contrato del juego (plant, harvest, compostar, vistas)
   contracts/brote/              token de recompensa
   deploy.sh                     build + deploy + init en Testnet
 frontend/                       app React/Vite/TS/Tailwind
   src/lib/                      clientes de los 3 contratos + helpers
-  src/components/GameWorld.tsx, Plot.tsx, Transparencia.tsx
+  src/lib/juego.ts              reducer puro del campo (con pruebas)
+  src/components/               GameWorld, Campo, Maceta, Granjero, Transparencia…
   scripts/e2e-check.ts
 docs/decisiones.md               decisiones de diseño no obvias
 .github/workflows/                CI: tests del contrato + deploy a Pages

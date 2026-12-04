@@ -126,3 +126,44 @@ link al contrato pasó de texto plano a un sello circular.
 **Se descartó:** cambiar el concepto del juego o los contratos -- la
 mecánica de sembrar/cosechar en una grilla de 9 parcelas ya cumple lo que
 pide la tarea; el rechazo era puramente de dirección de arte y UX.
+
+## 2026-12-04 — Granja de acción con plazo de cosecha on-chain
+
+El juego anterior eran 6 círculos (luego 9 macetas) que se iluminaban al
+pisarlos: el granjero caminaba al clic y no había nada más que hacer. No
+era un juego.
+
+**Decisión:** (1) un campo de acción donde el granjero se mueve libre con
+teclado o controles táctiles y la planta hay que cuidarla en tiempo real
+(agua, maleza, cuervos); (2) un plazo de cosecha **on-chain**: al madurar
+hay `VENTANA_COSECHA_LEDGERS` = 60 ledgers (~5 min); si `harvest` llega
+después, la cosecha se pudre (jugador 0, tesorería 100 %, sin `BROTE`,
+`podrida = true`). `compostar(player, plot_id)` no pide firma y solo funciona
+vencido el plazo, para que nunca queden fondos atascados si el jugador
+abandona. `ventana_ledgers()` y `ciclo_ledgers()` evitan hardcodear los
+números en el frontend. `harvest` sigue haciendo siempre las tres
+transferencias (con 0 cuando no aplican) por la razón del footprint ya
+documentada arriba.
+
+**Por qué el cuidado es solo local:** el contrato no puede verificar lo que
+pasa en el navegador. Si regar o espantar cuervos cambiara el dinero (más
+probabilidad de éxito, mejor reparto), bastaría con falsificar las
+transacciones o el estado del cliente para cobrar siempre lo máximo. El
+tiempo, en cambio, sí lo conoce la cadena (el número de ledger), por eso el
+plazo es la única regla con dinero detrás. El cuidado da puntos y estrellas
+de calidad en `localStorage`, y la UI y el README lo dicen explícitamente.
+
+**Se descartó:** (a) que el cuidado decida el dinero, por la trampa
+descrita; (b) enviar el cuidado al contrato como "prueba" firmada por el
+cliente, que no prueba nada porque el cliente es quien la fabrica; (c) un
+oráculo o servidor que arbitre la partida, que agregaría backend y
+confianza en un tercero para un minijuego de Testnet; (d) que `compostar`
+requiera la firma del jugador, porque justo el caso que resuelve es el del
+jugador que no vuelve.
+
+**Otros detalles:** el estado del campo vive en un reducer puro
+(`frontend/src/lib/juego.ts`) para poder probar movimiento, colisiones y
+cuidado sin navegador; el tiempo de crecimiento y de pudrición sale de los
+ledgers del contrato (estimados entre lecturas a 5 s por ledger), no de un
+reloj propio. Redespliegue: `cosecha` y `brote` nuevos (`brote` solo acepta a
+su `cosecha` como admin, así que no se reutilizó el anterior).
