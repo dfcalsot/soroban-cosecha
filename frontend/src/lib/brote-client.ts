@@ -12,7 +12,7 @@ import type { u32, i128 } from "@stellar/stellar-sdk/contract";
 export const brote_networks = {
   testnet: {
     networkPassphrase: "Test SDF Network ; September 2015",
-    contractId: "CD3WEUIGLG4VBQTKHH5Y5VWGPO5YHVYFAJ5DUZFOYYSGDG3P6GDE7CAR",
+    contractId: "CBGFGB6RAL3BUZM5566AY3ITKR47NL4CGZPAYUVAYL2XNMQBYG2AADQ4",
   },
 } as const;
 

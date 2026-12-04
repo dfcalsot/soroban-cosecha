@@ -6,8 +6,8 @@ que mueve dinero real de Testnet de forma segura y transparente, y un
 frontend en React para jugarlo con una wallet real.
 
 - **Jugar:** https://dfcalsot.github.io/soroban-cosecha/
-- **Contrato `cosecha` en Testnet:** [`CCO4FR75MEG5INGGKRHR63J5PM5GAITI3QPPNKSUSVGLHNQKITDS65QG`](https://stellar.expert/explorer/testnet/contract/CCO4FR75MEG5INGGKRHR63J5PM5GAITI3QPPNKSUSVGLHNQKITDS65QG)
-- **Contrato `brote` en Testnet:** [`CD3WEUIGLG4VBQTKHH5Y5VWGPO5YHVYFAJ5DUZFOYYSGDG3P6GDE7CAR`](https://stellar.expert/explorer/testnet/contract/CD3WEUIGLG4VBQTKHH5Y5VWGPO5YHVYFAJ5DUZFOYYSGDG3P6GDE7CAR)
+- **Contrato `cosecha` en Testnet:** [`CBTNADX56XH4RGELWHO6572S2WHFNZMTKNDBNAVD6KRAGUFO3KD2DW44`](https://stellar.expert/explorer/testnet/contract/CBTNADX56XH4RGELWHO6572S2WHFNZMTKNDBNAVD6KRAGUFO3KD2DW44)
+- **Contrato `brote` en Testnet:** [`CBGFGB6RAL3BUZM5566AY3ITKR47NL4CGZPAYUVAYL2XNMQBYG2AADQ4`](https://stellar.expert/explorer/testnet/contract/CBGFGB6RAL3BUZM5566AY3ITKR47NL4CGZPAYUVAYL2XNMQBYG2AADQ4)
 - **Red:** Stellar Testnet
 
 ## El problema, para quién, y por qué el dinero se mueve así
