@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", "Georgia", serif;
+  --font-body: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+
+body {
+  @apply bg-[#161310] text-stone-100;
+}
+
+@keyframes brote-crecer {
+  0% {
+    transform: scaleY(0.2);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes hoja-mecer {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes cosecha-brillo {
+  0% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgba(250, 204, 21, 0);
+  }
+}
+
+@keyframes caer-moneda {
+  0% {
+    transform: translateY(-16px) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(140px) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+.tierra-textura {
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(132, 204, 22, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 0%, rgba(250, 204, 21, 0.08), transparent 40%),
+    linear-gradient(180deg, #1c1712 0%, #161310 55%, #0f0c09 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brote-tallo {
+    animation: brote-crecer 1.1s ease-out both;
+    transform-origin: bottom;
+  }
+  .brote-hoja {
+    animation: hoja-mecer 2.4s ease-in-out infinite;
+    transform-origin: bottom center;
+  }
+  .cosecha-exito {
+    animation: cosecha-brillo 1.4s ease-out 1;
+  }
+  .moneda {
+    animation: caer-moneda linear infinite;
+  }
+}
