@@ -167,3 +167,35 @@ cuidado sin navegador; el tiempo de crecimiento y de pudrición sale de los
 ledgers del contrato (estimados entre lecturas a 5 s por ledger), no de un
 reloj propio. Redespliegue: `cosecha` y `brote` nuevos (`brote` solo acepta a
 su `cosecha` como admin, así que no se reutilizó el anterior).
+
+## 2026-12-04 — Tres arreglos chicos vistos al probar la granja de acción
+
+**Pozo partido en dos piezas para el orden por profundidad.** `Campo.tsx`
+ordenaba pozo, macetas y granjero por un único punto Y (algoritmo pintor).
+El pozo es angosto en la base pero su techo y poste suben hasta 80px por
+encima; parado justo al sur (su punto de interacción normal), el granjero
+ordenaba completo por delante y el sombrero tapaba el techo. Se separó
+`PozoTecho` (poste, techo, soga, balde — siempre detrás, fuera del orden)
+de la base (paredes, agua, aro de resaltado — sí entra al orden por Y). Así
+el techo nunca puede quedar tapado por el granjero, porque ya no compite
+por posición con él.
+
+**Cuidado de la planta persistido por wallet y parcela.** Al recargar la
+página, `GameWorld` reconstruía el reducer desde cero: `sincronizarCadena`
+detectaba que la maceta local (`plantadaEn: null`) no coincidía con la
+cadena y la reseteaba a cuidado fresco, perdiendo agua/maleza/cuervos ya
+trabajados. La acción `cadena` ahora carga un `guardado: Record<id,
+CuidadoGuardado>` leído de `localStorage` (clave `parcela.cuidado.<wallet>`)
+y, si el `plantadaEn` coincide con el de la cadena, restaura el cuidado en
+vez de reiniciarlo. El reducer sigue puro (`guardado` es un dato más de la
+acción, no un acceso a `localStorage` propio); `GameWorld` guarda cada 3 s
+y al cerrar. `proximaMaleza`/`proximoCuervo` se guardan como delta al reloj
+local, no como valor absoluto, porque el reloj vuelve a 0 en cada recarga.
+
+**Detección de wallet más tolerante.** En un navegador con varias
+extensiones de wallet instaladas, `isConnected()` de Freighter puede
+devolver falso negativo si otra extensión todavía está inyectándose. Se
+agregó un reintento corto (hasta 4 intentos, 250 ms entre uno y otro) antes
+de dar el error de "no se detectó wallet". Además el aviso de error se
+movía después de todo el campo de juego (había que bajar mucho para verlo
+tras un fallo al conectar); ahora aparece junto al botón "Conectar wallet".
