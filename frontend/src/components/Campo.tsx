@@ -21,6 +21,18 @@ const PIEDRA = "#8a7a5a";
 const AGUA = "#3d6f7a";
 const URGENCIA_SEGUNDOS = 30;
 
+function PozoTecho() {
+  return (
+    <g transform={`translate(${POZO.x} ${POZO.y})`}>
+      <path d="M-22 -18 V-60 M22 -18 V-60" stroke={TINTA} strokeWidth="5" strokeLinecap="round" />
+      <path d="M-22 -18 V-60 M22 -18 V-60" stroke={BARRO} strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M-34 -58 L0 -80 L34 -58 Z" fill={SELLO} stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M0 -60 V-40" stroke={TINTA} strokeWidth="2" />
+      <path d="M-6 -40 h12 l-2 9 h-8 Z" fill={BARRO} stroke={TINTA} strokeWidth="2" strokeLinejoin="round" />
+    </g>
+  );
+}
+
 function Pozo({ destacado }: { destacado: boolean }) {
   return (
     <g transform={`translate(${POZO.x} ${POZO.y})`}>
@@ -33,11 +45,6 @@ function Pozo({ destacado }: { destacado: boolean }) {
       <path d="M-14 -17 V-2 M2 -17 V-1 M16 -17 V-3" stroke={TINTA} strokeWidth="1.8" />
       <ellipse cx="0" cy="-18" rx="26" ry="8" fill={AGUA} stroke={TINTA} strokeWidth="3" />
       <path d="M-12 -18 q4 -2 8 0" stroke="#ddc98a" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-      <path d="M-22 -18 V-60 M22 -18 V-60" stroke={TINTA} strokeWidth="5" strokeLinecap="round" />
-      <path d="M-22 -18 V-60 M22 -18 V-60" stroke={BARRO} strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M-34 -58 L0 -80 L34 -58 Z" fill={SELLO} stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M0 -60 V-40" stroke={TINTA} strokeWidth="2" />
-      <path d="M-6 -40 h12 l-2 9 h-8 Z" fill={BARRO} stroke={TINTA} strokeWidth="2" strokeLinejoin="round" />
     </g>
   );
 }
@@ -140,6 +147,7 @@ export default function Campo({ estado, objetivo }: { estado: Estado; objetivo: 
           <path d={`M${x} ${y} l-5 -9 M${x + 4} ${y} l0 -11 M${x + 8} ${y} l5 -8`} fill="none" />
         </g>
       ))}
+      <PozoTecho />
       {dibujables.map((d) => d.nodo)}
       {cuervos}
     </svg>
