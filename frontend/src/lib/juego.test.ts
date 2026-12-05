@@ -11,6 +11,8 @@ import {
   posicionMaceta,
   reducir,
   segundosHastaPudrirse,
+  tomarCuidado,
+  type CuidadoGuardado,
   type Estado,
   type Granjero,
 } from "./juego";
@@ -25,7 +27,7 @@ function nuevo(): Estado {
 function conSiembra(plantadaEn: number, ledger: number, id = 4): Estado {
   const parcelas = Array(9).fill(null);
   parcelas[id] = { plantada_en: plantadaEn };
-  return reducir(nuevo(), { tipo: "cadena", ledger, ciclo: CICLO, ventana: VENTANA, parcelas });
+  return reducir(nuevo(), { tipo: "cadena", ledger, ciclo: CICLO, ventana: VENTANA, parcelas, guardado: {} });
 }
 
 function correr(e: Estado, segundos: number, direccion = { x: 0, y: 0 }): Estado {
@@ -146,8 +148,29 @@ describe("fases según los ledgers del contrato", () => {
       ciclo: CICLO,
       ventana: VENTANA,
       parcelas: Array(9).fill(null),
+      guardado: {},
     });
     expect(vaciada.macetas[4].fase).toBe("vacia");
+  });
+
+  it("al recargar la página, restaura el cuidado guardado de esa misma siembra", () => {
+    const antesDeRecargar = correr(conSiembra(100, 100), 30);
+    const guardado = tomarCuidado(antesDeRecargar.macetas[4], antesDeRecargar.reloj)!;
+
+    const recienCargado = estadoInicial({ ciclo: CICLO, ventana: VENTANA, semilla: 7 });
+    const datos: Record<number, CuidadoGuardado> = { 4: guardado };
+    const restaurada = reducir(recienCargado, {
+      tipo: "cadena",
+      ledger: 130,
+      ciclo: CICLO,
+      ventana: VENTANA,
+      parcelas: Array(9).fill(null).map((_, id) => (id === 4 ? { plantada_en: 100 } : null)),
+      guardado: datos,
+    });
+
+    expect(restaurada.macetas[4].agua).toBeCloseTo(antesDeRecargar.macetas[4].agua, 5);
+    expect(restaurada.macetas[4].maleza).toBe(antesDeRecargar.macetas[4].maleza);
+    expect(restaurada.macetas[4].vidaSuma).toBeCloseTo(antesDeRecargar.macetas[4].vidaSuma, 5);
   });
 });
 

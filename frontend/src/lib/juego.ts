@@ -87,9 +87,28 @@ export type Intencion =
   | { tipo: "llenar" }
   | { tipo: "avisar"; texto: string };
 
+export type CuidadoGuardado = {
+  plantadaEn: number;
+  agua: number;
+  vida: number;
+  vidaSuma: number;
+  segundosCuidada: number;
+  maleza: boolean;
+  proximaMalezaRestante: number;
+  proximoCuervoRestante: number;
+  cuervo: Cuervo | null;
+};
+
 export type Accion =
   | { tipo: "tick"; dt: number; direccion: { x: number; y: number } }
-  | { tipo: "cadena"; ledger: number; ciclo: number; ventana: number; parcelas: (ParcelaCadena | null)[] }
+  | {
+      tipo: "cadena";
+      ledger: number;
+      ciclo: number;
+      ventana: number;
+      parcelas: (ParcelaCadena | null)[];
+      guardado: Record<number, CuidadoGuardado>;
+    }
   | { tipo: "aplicar"; intencion: Intencion }
   | { tipo: "cosechada"; id: number; podrida: boolean }
   | { tipo: "compostada"; id: number }
@@ -459,6 +478,36 @@ function avanzar(e: Estado, dt: number, direccion: { x: number; y: number }): Es
   };
 }
 
+function restaurarCuidado(guardado: CuidadoGuardado, fase: FaseMaceta, reloj: number): Maceta {
+  return {
+    fase,
+    plantadaEn: guardado.plantadaEn,
+    agua: guardado.agua,
+    vida: guardado.vida,
+    vidaSuma: guardado.vidaSuma,
+    segundosCuidada: guardado.segundosCuidada,
+    maleza: guardado.maleza,
+    proximaMaleza: reloj + guardado.proximaMalezaRestante,
+    proximoCuervo: reloj + guardado.proximoCuervoRestante,
+    cuervo: guardado.cuervo,
+  };
+}
+
+export function tomarCuidado(m: Maceta, reloj: number): CuidadoGuardado | null {
+  if (m.plantadaEn === null) return null;
+  return {
+    plantadaEn: m.plantadaEn,
+    agua: m.agua,
+    vida: m.vida,
+    vidaSuma: m.vidaSuma,
+    segundosCuidada: m.segundosCuidada,
+    maleza: m.maleza,
+    proximaMalezaRestante: m.proximaMaleza - reloj,
+    proximoCuervoRestante: m.proximoCuervo - reloj,
+    cuervo: m.cuervo,
+  };
+}
+
 function sincronizarCadena(
   e: Estado,
   a: Extract<Accion, { tipo: "cadena" }>,
@@ -469,6 +518,10 @@ function sincronizarCadena(
     if (!enCadena) return actual.fase === "vacia" ? actual : macetaVacia();
     const fase = faseSegunLedger(a.ledger - enCadena.plantada_en, a.ciclo, a.ventana);
     if (actual.plantadaEn !== enCadena.plantada_en) {
+      const guardado = a.guardado[id];
+      if (guardado && guardado.plantadaEn === enCadena.plantada_en) {
+        return restaurarCuidado(guardado, fase, e.reloj);
+      }
       return macetaSembrada(enCadena.plantada_en, fase, e.reloj, azar);
     }
     return actual.fase === fase ? actual : { ...actual, fase };

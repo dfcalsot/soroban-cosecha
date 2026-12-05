@@ -11,6 +11,8 @@ import {
   estadoInicial,
   objetivoCercano,
   reducir,
+  tomarCuidado,
+  type CuidadoGuardado,
   type Intencion,
   type ParcelaCadena,
 } from "../lib/juego";
@@ -18,6 +20,7 @@ import type { ResultadoCosecha } from "../lib/cosecha";
 
 const CLAVE_PROGRESO = "parcela.progreso";
 const CLAVE_TUTORIAL = "parcela.tutorial-visto";
+const PREFIJO_CUIDADO = "parcela.cuidado.";
 
 type Props = {
   parcelas: (ParcelaCadena | null)[];
@@ -25,6 +28,7 @@ type Props = {
   ciclo: number;
   ventana: number;
   ocupado: boolean;
+  address: string | null;
   onSembrar: (plotId: number) => Promise<boolean>;
   onCosechar: (plotId: number, estrellas: number) => Promise<ResultadoCosecha | null>;
   onCompostar: (plotId: number) => Promise<boolean>;
@@ -40,6 +44,14 @@ function leerProgreso() {
     };
   } catch {
     return { puntos: 0, cosechas: 0, estrellas: 0 };
+  }
+}
+
+function leerCuidadoGuardado(address: string): Record<number, CuidadoGuardado> {
+  try {
+    return JSON.parse(localStorage.getItem(PREFIJO_CUIDADO + address) ?? "{}");
+  } catch {
+    return {};
   }
 }
 
@@ -108,6 +120,7 @@ export default function GameWorld({
   ciclo,
   ventana,
   ocupado,
+  address,
   onSembrar,
   onCosechar,
   onCompostar,
@@ -132,8 +145,9 @@ export default function GameWorld({
 
   useEffect(() => {
     if (ledgerCadena === null) return;
-    despachar({ tipo: "cadena", ledger: ledgerCadena, ciclo, ventana, parcelas });
-  }, [parcelas, ledgerCadena, ciclo, ventana]);
+    const guardado = address ? leerCuidadoGuardado(address) : {};
+    despachar({ tipo: "cadena", ledger: ledgerCadena, ciclo, ventana, parcelas, guardado });
+  }, [parcelas, ledgerCadena, ciclo, ventana, address]);
 
   useEffect(() => {
     localStorage.setItem(
@@ -141,6 +155,25 @@ export default function GameWorld({
       JSON.stringify({ puntos: estado.puntos, cosechas: estado.cosechas, estrellas: estado.estrellas }),
     );
   }, [estado.puntos, estado.cosechas, estado.estrellas]);
+
+  useEffect(() => {
+    if (!address) return;
+    const guardarCuidado = () => {
+      const datos: Record<number, CuidadoGuardado> = {};
+      estadoRef.current.macetas.forEach((m, id) => {
+        const cuidado = tomarCuidado(m, estadoRef.current.reloj);
+        if (cuidado) datos[id] = cuidado;
+      });
+      localStorage.setItem(PREFIJO_CUIDADO + address, JSON.stringify(datos));
+    };
+    const intervalo = setInterval(guardarCuidado, 3000);
+    window.addEventListener("beforeunload", guardarCuidado);
+    return () => {
+      clearInterval(intervalo);
+      window.removeEventListener("beforeunload", guardarCuidado);
+      guardarCuidado();
+    };
+  }, [address]);
 
   async function actuar() {
     if (pausadoRef.current || ocupadoRef.current || enCursoRef.current) return;

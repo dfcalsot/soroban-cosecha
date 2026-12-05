@@ -399,6 +399,7 @@ export default function App() {
               ciclo={ciclo}
               ventana={ventana}
               ocupado={ocupado}
+              address={address}
               onSembrar={sembrar}
               onCosechar={cosechar}
               onCompostar={compostar}
