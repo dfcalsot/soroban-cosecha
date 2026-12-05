@@ -145,10 +145,15 @@ export default function App() {
     setConnecting(true);
     try {
       const { isConnected, requestAccess, getNetwork } = await import("@stellar/freighter-api");
-      const connected = await isConnected();
-      if (connected.error || !connected.isConnected) {
+      let detectada = false;
+      for (let intento = 0; intento < 4 && !detectada; intento++) {
+        if (intento > 0) await new Promise((r) => setTimeout(r, 250));
+        const connected = await isConnected();
+        detectada = !connected.error && connected.isConnected;
+      }
+      if (!detectada) {
         throw new Error(
-          "No se detectó ninguna wallet compatible (Freighter, Varial, …). Instalá una desde freighter.app.",
+          "No se detectó ninguna wallet compatible (Freighter, Varial, …). Si la tenés instalada, probá recargar la página — otras extensiones de wallet en el navegador a veces retrasan la detección.",
         );
       }
       const access = await requestAccess();
@@ -375,6 +380,12 @@ export default function App() {
             )}
           </div>
 
+          {error && (
+            <p className="mt-4 border-2 border-[#9c5234] bg-[#9c5234]/10 px-3 py-2 text-sm text-[#2b2013]">
+              {error}
+            </p>
+          )}
+
           {address && cuentaExiste === false && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-2 border-[#9c5234] bg-[#9c5234]/10 px-4 py-3 text-sm text-[#2b2013]">
               <span>
@@ -409,12 +420,6 @@ export default function App() {
           {ocupado && (
             <p className="mt-4 flex items-center justify-center gap-2 text-xs text-[#5a4228]">
               <Loader2 className="animate-spin" size={14} /> esperando confirmación…
-            </p>
-          )}
-
-          {error && (
-            <p className="mt-4 border-2 border-[#9c5234] bg-[#9c5234]/10 px-3 py-2 text-sm text-[#2b2013]">
-              {error}
             </p>
           )}
 
