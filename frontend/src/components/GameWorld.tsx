@@ -205,12 +205,18 @@ export default function GameWorld({
     function abajo(ev: KeyboardEvent) {
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const flecha = TECLAS_MOVIMIENTO[ev.key];
+      const accion = esAccion(ev.key);
+      if (!flecha && !accion) return;
+      ev.preventDefault();
+      if (pausadoRef.current) {
+        cerrarTutorial();
+        if (flecha) apretadas.current.add(flecha);
+        return;
+      }
       if (flecha) {
         apretadas.current.add(flecha);
-        ev.preventDefault();
-      } else if (esAccion(ev.key)) {
-        ev.preventDefault();
-        if (!ev.repeat) void actuarRef.current();
+      } else if (!ev.repeat) {
+        void actuarRef.current();
       }
     }
     function arriba(ev: KeyboardEvent) {

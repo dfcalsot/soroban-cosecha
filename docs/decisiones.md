@@ -199,3 +199,15 @@ agregó un reintento corto (hasta 4 intentos, 250 ms entre uno y otro) antes
 de dar el error de "no se detectó wallet". Además el aviso de error se
 movía después de todo el campo de juego (había que bajar mucho para verlo
 tras un fallo al conectar); ahora aparece junto al botón "Conectar wallet".
+
+## 2026-12-04 — El tutorial se cierra solo con el primer movimiento
+
+Primera partida real de alguien más (David): conectó la wallet y WASD no
+hacía nada. La causa: el cartel "Cómo se juega" pausa el bucle del juego
+(`pausadoRef`) hasta que se cierra con el botón "A la parcela", y ese botón
+no se nota lo suficiente en una primera visita. Como el jurado de Climb va
+a jugar sin que nadie les explique esto, `abajo()` (el handler de teclado
+en `GameWorld.tsx`) ahora cierra el tutorial apenas detecta cualquier tecla
+de movimiento o de acción, antes de intentar interpretarla — así alcanza
+con tocar una tecla para "entender" el cartel y seguir jugando, sin perder
+el botón explícito para quien prefiera leerlo primero.
